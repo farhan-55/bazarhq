@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { PRESETS, buildThemeConfig } from '@/theme/presets'
 
 const THEME_COLORS = [
   { name: 'Terracotta', value: '#A6472F' },
@@ -19,6 +21,7 @@ export default function Settings() {
   const [bannerFile, setBannerFile] = useState(null)
   const [bannerPreview, setBannerPreview] = useState(null)
   const [uploadingBanner, setUploadingBanner] = useState(false)
+  const [saveMessage, setSaveMessage] = useState(null)
   const router = useRouter()
   const bannerInputRef = useRef(null)
 
@@ -71,6 +74,7 @@ export default function Settings() {
     if (!bannerFile) return
 
     setUploadingBanner(true)
+    setSaveMessage(null)
     const supabase = createClient()
 
     const fileExt = bannerFile.name.split('.').pop()
@@ -102,16 +106,39 @@ export default function Settings() {
       setShop(data)
       setBannerFile(null)
       setBannerPreview(null)
+      setSaveMessage('Banner updated.')
     }
   }
 
+  const currentAccent =
+    shop?.theme_config?.palette?.accent || shop?.theme_color || '#A6472F'
+
   const handleThemeConfirm = async () => {
+    if (!pendingTheme) return
     setSavingTheme(true)
+    setSaveMessage(null)
     const supabase = createClient()
+
+    const baseConfig =
+      shop.theme_config && Object.keys(shop.theme_config).length > 0
+        ? shop.theme_config
+        : buildThemeConfig(PRESETS[0])
+
+    const updatedThemeConfig = {
+      ...baseConfig,
+      customized: true,
+      palette: {
+        ...(baseConfig.palette || PRESETS[0].palette),
+        accent: pendingTheme,
+      },
+    }
 
     const { data, error } = await supabase
       .from('shops')
-      .update({ theme_color: pendingTheme })
+      .update({
+        theme_color: pendingTheme,
+        theme_config: updatedThemeConfig,
+      })
       .eq('id', shop.id)
       .select()
       .single()
@@ -121,6 +148,7 @@ export default function Settings() {
     if (!error) {
       setShop(data)
       setPendingTheme(null)
+      setSaveMessage('Storefront color updated.')
     }
   }
 
@@ -149,6 +177,12 @@ export default function Settings() {
           BazarHQ - Settings
         </p>
         <h1 className="text-[26px] font-semibold text-[#241F1C] mb-6">Shop settings</h1>
+
+        {saveMessage && (
+          <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 px-4 py-2.5 rounded-xl">
+            {saveMessage}
+          </p>
+        )}
 
         <div className="bg-[#FBF6EC] rounded-2xl shadow-md border border-[#E3D2B4] px-6 py-5 mb-6">
           <h2 className="font-semibold text-[#241F1C] mb-1">Shop banner</h2>
@@ -207,12 +241,22 @@ export default function Settings() {
         </div>
 
         <div className="bg-[#FBF6EC] rounded-2xl shadow-md border border-[#E3D2B4] px-6 py-5">
-          <h2 className="font-semibold text-[#241F1C] mb-1">Shop color</h2>
-          <p className="text-sm text-[#6B6055] mb-4">
-            Pick an accent color for your storefront.
-          </p>
+          <div className="flex items-start justify-between gap-4 mb-4">
+            <div>
+              <h2 className="font-semibold text-[#241F1C] mb-1">Shop accent color</h2>
+              <p className="text-sm text-[#6B6055]">
+                Quickly update your storefront accent color, synced with Theme Studio.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/theme-studio"
+              className="text-xs font-medium text-[#A6472F] hover:underline whitespace-nowrap"
+            >
+              Open Theme Studio →
+            </Link>
+          </div>
 
-          <div className="flex gap-3 mb-4">
+          <div className="flex gap-4 mb-4">
             {THEME_COLORS.map((color) => (
               <button
                 key={color.value}
@@ -222,7 +266,7 @@ export default function Settings() {
                 <span
                   style={{ backgroundColor: color.value }}
                   className={`w-10 h-10 rounded-full border-2 ${
-                    (pendingTheme || shop.theme_color) === color.value
+                    (pendingTheme || currentAccent) === color.value
                       ? 'border-[#241F1C]'
                       : 'border-transparent'
                   }`}
@@ -232,7 +276,7 @@ export default function Settings() {
             ))}
           </div>
 
-          {pendingTheme && pendingTheme !== shop.theme_color && (
+          {pendingTheme && pendingTheme !== currentAccent && (
             <div className="flex gap-3">
               <button
                 onClick={handleThemeConfirm}

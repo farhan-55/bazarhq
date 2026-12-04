@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Fraunces, Inter } from 'next/font/google'
 import { createClient } from '@/utils/supabase/client'
+import { SHOP_TEMPLATES } from '@/utils/templates'
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -16,13 +17,23 @@ const inter = Inter({
   weight: ['400', '500', '600'],
 })
 
-export default function Signup() {
+function SignupForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const searchParams = useSearchParams()
+
+  const templateSlug = searchParams.get('template') || ''
+  const selectedTemplate = SHOP_TEMPLATES.find((t) => t.slug === templateSlug)
+
+  useEffect(() => {
+    if (selectedTemplate) {
+      localStorage.setItem('bazarhq_pending_template', selectedTemplate.slug)
+    }
+  }, [selectedTemplate])
 
   const handleSignup = async (e) => {
     e.preventDefault()
@@ -51,7 +62,10 @@ export default function Signup() {
     }
 
     setLoading(false)
-    router.push('/create-shop')
+    const nextUrl = selectedTemplate
+      ? `/create-shop?template=${encodeURIComponent(selectedTemplate.slug)}`
+      : '/create-shop'
+    router.push(nextUrl)
   }
 
   return (
@@ -79,9 +93,24 @@ export default function Signup() {
           <h1 className={`${fraunces.className} text-[32px] leading-tight text-[#241F1C] mb-1`}>
             Open your shop
           </h1>
-          <p className="text-sm text-[#6B6055] mb-7">
+          <p className="text-sm text-[#6B6055] mb-6">
             Start selling online in a few minutes.
           </p>
+
+          {selectedTemplate && (
+            <div className="mb-5 flex items-center gap-2.5 bg-[#F7EFE0] border border-[#E3D2B4] rounded-xl px-3.5 py-2.5">
+              <span
+                className="w-3 h-3 rounded-full shrink-0"
+                style={{ backgroundColor: selectedTemplate.color }}
+              />
+              <p className="text-xs text-[#5B5347]">
+                Selected template:{' '}
+                <span className="font-semibold text-[#241F1C]">
+                  {selectedTemplate.name}
+                </span>
+              </p>
+            </div>
+          )}
 
           <form onSubmit={handleSignup} className="space-y-5">
             <div>
@@ -146,5 +175,19 @@ export default function Signup() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function Signup() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#F7EFE0]">
+          <p className="text-[#8A7C63]">Loading...</p>
+        </div>
+      }
+    >
+      <SignupForm />
+    </Suspense>
   )
 }

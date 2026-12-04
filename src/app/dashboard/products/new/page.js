@@ -1,15 +1,22 @@
 'use client'
 
 import { useState, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import VariantBuilder from '@/components/VariantBuilder'
+import { computeVariantsTotalStock, normalizeVariants } from '@/utils/products'
 
 export default function NewProduct() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
+  const [compareAtPrice, setCompareAtPrice] = useState('')
   const [category, setCategory] = useState('')
   const [stock, setStock] = useState('')
+  const [lowStockThreshold, setLowStockThreshold] = useState('5')
+  const [variants, setVariants] = useState([])
+  const [status, setStatus] = useState('active')
   const [imageFile, setImageFile] = useState(null)
   const [imagePreview, setImagePreview] = useState(null)
   const [dragActive, setDragActive] = useState(false)
@@ -91,15 +98,23 @@ export default function NewProduct() {
       imageUrl = publicUrlData.publicUrl
     }
 
+    const normalizedVariants = normalizeVariants(variants)
+    const variantStock = computeVariantsTotalStock(normalizedVariants)
+    const finalStock = variantStock !== null ? variantStock : parseInt(stock, 10) || 0
+
     const { error: insertError } = await supabase.from('products').insert({
       shop_id: shop.id,
       name,
       description,
       price: parseFloat(price),
+      compare_at_price: compareAtPrice !== '' ? parseFloat(compareAtPrice) : null,
       category,
-      stock_quantity: parseInt(stock) || 0,
+      stock_quantity: finalStock,
+      low_stock_threshold:
+        lowStockThreshold !== '' ? Math.max(0, parseInt(lowStockThreshold, 10) || 0) : 5,
+      variants: normalizedVariants,
       image_url: imageUrl,
-      status: 'active',
+      status,
     })
 
     setLoading(false)
@@ -114,15 +129,15 @@ export default function NewProduct() {
 
   return (
     <div className="min-h-screen bg-[#F7EFE0] px-4 py-10">
-      <div className="max-w-md mx-auto">
-        <a
+      <div className="max-w-lg mx-auto">
+        <Link
           href="/dashboard/products"
           className="inline-block text-sm text-[#8A7C63] hover:text-[#A6472F] mb-4"
         >
           Back to products
-        </a>
+        </Link>
 
-        <div className="bg-[#FBF6EC] rounded-2xl shadow-xl border border-[#E3D2B4] px-8 py-8">
+        <div className="bg-[#FBF6EC] rounded-2xl shadow-xl border border-[#E3D2B4] px-6 sm:px-8 py-8">
           <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium mb-3">
             BazarHQ - New Product
           </p>
@@ -154,8 +169,8 @@ export default function NewProduct() {
               />
             </div>
 
-            <div className="flex gap-3">
-              <div className="flex-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
                 <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
                   Price (Tk)
                 </label>
@@ -169,9 +184,26 @@ export default function NewProduct() {
                   className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C]"
                 />
               </div>
-              <div className="flex-1">
+              <div>
                 <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                  Stock
+                  Compare-at price (opt)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={compareAtPrice}
+                  onChange={(e) => setCompareAtPrice(e.target.value)}
+                  placeholder="Original price"
+                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C] placeholder:text-[#B8AA90]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
+                  Base stock
                 </label>
                 <input
                   type="number"
@@ -183,23 +215,54 @@ export default function NewProduct() {
                       e.preventDefault()
                     }
                   }}
+                  placeholder={variants.length > 0 ? 'Auto from variants' : '0'}
+                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C] placeholder:text-[#B8AA90]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
+                  Low stock alert at
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={lowStockThreshold}
+                  onChange={(e) => setLowStockThreshold(e.target.value)}
                   className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C]"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                Category
-              </label>
-              <input
-                type="text"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Leather goods"
-                className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C] placeholder:text-[#B8AA90]"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="e.g. Leather goods"
+                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C] placeholder:text-[#B8AA90]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
+                  Status
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C]"
+                >
+                  <option value="active">Active</option>
+                  <option value="draft">Draft</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
             </div>
+
+            <VariantBuilder variants={variants} onChange={setVariants} />
 
             <div>
               <label className="block text-xs font-medium text-[#5B5347] mb-1.5">

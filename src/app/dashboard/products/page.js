@@ -1,18 +1,45 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { getDiscountInfo, isLowStock } from '@/utils/products'
+import { downloadCsv, toCsvString, validateImportedProductsCsv } from '@/utils/csv'
+
+const STATUS_BADGE = {
+  active: 'bg-green-100 text-green-700',
+  draft: 'bg-amber-100 text-amber-800',
+  archived: 'bg-[#E3D2B4] text-[#5B5347]',
+  inactive: 'bg-[#E3D2B4] text-[#5B5347]',
+}
 
 export default function ProductsList() {
+  const [shopId, setShopId] = useState(null)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [updatingId, setUpdatingId] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+  const [error, setError] = useState(null)
+  const [success, setSuccess] = useState(null)
+
+  const [importPreview, setImportPreview] = useState(null)
+  const [importing, setImporting] = useState(false)
+  const csvInputRef = useRef(null)
+  const router = useRouter()
 
   useEffect(() => {
     const loadProducts = async () => {
       const supabase = createClient()
 
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        router.push('/login')
+        return
+      }
 
       const { data: shop } = await supabase
         .from('shops')
@@ -25,6 +52,8 @@ export default function ProductsList() {
         return
       }
 
+      setShopId(shop.id)
+
       const { data } = await supabase
         .from('products')
         .select('*')
@@ -36,70 +65,404 @@ export default function ProductsList() {
     }
 
     loadProducts()
-  }, [])
+  }, [router])
+
+  const handleStatusChange = async (productId, newStatus) => {
+    setUpdatingId(productId)
+    setError(null)
+    const supabase = createClient()
+
+    const { error: updateError } = await supabase
+      .from('products')
+      .update({ status: newStatus })
+      .eq('id', productId)
+
+    setUpdatingId(null)
+
+    if (updateError) {
+      setError(updateError.message)
+      return
+    }
+
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, status: newStatus } : p))
+    )
+  }
+
+  const handleDelete = async (productId) => {
+    setDeletingId(productId)
+    setError(null)
+    const supabase = createClient()
+
+    const { error: deleteError } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', productId)
+
+    setDeletingId(null)
+    setConfirmDeleteId(null)
+
+    if (deleteError) {
+      setError(deleteError.message)
+      return
+    }
+
+    setProducts((prev) => prev.filter((p) => p.id !== productId))
+  }
+
+  const handleExportCsv = () => {
+    const headers = [
+      'name',
+      'description',
+      'price',
+      'compare_at_price',
+      'category',
+      'stock_quantity',
+      'low_stock_threshold',
+      'status',
+      'image_url',
+      'variants',
+    ]
+    const rows = products.map((p) => ({
+      name: p.name,
+      description: p.description || '',
+      price: p.price,
+      compare_at_price: p.compare_at_price ?? '',
+      category: p.category || '',
+      stock_quantity: p.stock_quantity,
+      low_stock_threshold: p.low_stock_threshold ?? 5,
+      status: p.status || 'active',
+      image_url: p.image_url || '',
+      variants: Array.isArray(p.variants) && p.variants.length > 0 ? JSON.stringify(p.variants) : '',
+    }))
+    const csv = toCsvString(headers, rows)
+    const today = new Date().toISOString().slice(0, 10)
+    downloadCsv(`bazarhq-products-${today}.csv`, csv)
+  }
+
+  const handleCsvFileSelect = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    setSuccess(null)
+    const text = await file.text()
+    const result = validateImportedProductsCsv(text)
+    setImportPreview({ fileName: file.name, ...result })
+    e.target.value = ''
+  }
+
+  const handleConfirmImport = async () => {
+    if (!shopId || !importPreview?.validRows?.length) return
+    setImporting(true)
+    setError(null)
+
+    const supabase = createClient()
+    const payload = importPreview.validRows.map((row) => ({
+      ...row,
+      shop_id: shopId,
+    }))
+
+    const { data, error: insertError } = await supabase
+      .from('products')
+      .insert(payload)
+      .select()
+
+    setImporting(false)
+
+    if (insertError) {
+      setError('Bulk import failed: ' + insertError.message)
+      return
+    }
+
+    setProducts((prev) => [...(data || []), ...prev])
+    setSuccess(`Imported ${(data || []).length} products from ${importPreview.fileName}.`)
+    setImportPreview(null)
+  }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] px-6 py-10">
-      <div className="max-w-3xl mx-auto">
-        <a
+    <div className="min-h-screen bg-[#F7EFE0] px-4 sm:px-6 py-8 sm:py-10">
+      <div className="max-w-4xl mx-auto">
+        <Link
           href="/dashboard"
           className="inline-block text-sm text-[#8A7C63] hover:text-[#A6472F] mb-4"
         >
           Back to dashboard
-        </a>
+        </Link>
 
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
               BazarHQ - Products
             </p>
             <h1 className="text-[26px] font-semibold text-[#241F1C]">Your products</h1>
           </div>
-          <a
-            href="/dashboard/products/new"
-            className="bg-[#A6472F] hover:bg-[#7C331F] text-[#FBF6EC] font-medium px-5 py-2.5 rounded-lg transition-colors"
-          >
-            + Add product
-          </a>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvFileSelect}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => csvInputRef.current?.click()}
+              disabled={!shopId}
+              className="bg-[#E3D2B4] hover:bg-[#DDCBAE] disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+            >
+              Import CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={products.length === 0}
+              className="bg-[#E3D2B4] hover:bg-[#DDCBAE] disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+            >
+              Export CSV
+            </button>
+            <Link
+              href="/dashboard/products/new"
+              className="bg-[#A6472F] hover:bg-[#7C331F] text-[#FBF6EC] font-medium px-4 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+            >
+              + Add product
+            </Link>
+          </div>
         </div>
+
+        {error && (
+          <p className="mb-4 text-sm text-[#A6472F] bg-[#A6472F]/10 px-4 py-2.5 rounded-xl">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 px-4 py-2.5 rounded-xl">
+            {success}
+          </p>
+        )}
+
+        {/* CSV Import Validation Preview */}
+        {importPreview && (
+          <div className="mb-6 bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-semibold text-[#241F1C]">
+                  CSV Import Preview ({importPreview.fileName})
+                </h2>
+                <p className="text-xs text-[#6B6055] mt-0.5">
+                  {importPreview.validRows.length} valid row(s) ready ·{' '}
+                  {importPreview.errors.length} error(s)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="text-xs text-[#8A7C63] hover:text-[#241F1C]"
+              >
+                Dismiss
+              </button>
+            </div>
+
+            {importPreview.errors.length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1 max-h-32 overflow-y-auto">
+                {importPreview.errors.map((err, i) => (
+                  <p key={i} className="text-xs text-red-700">
+                    {err}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {importPreview.validRows.length > 0 && (
+              <div className="overflow-x-auto border border-[#E3D2B4] rounded-xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F7EFE0] text-[#5B5347]">
+                    <tr>
+                      <th className="px-3 py-2">Name</th>
+                      <th className="px-3 py-2">Price</th>
+                      <th className="px-3 py-2">Stock</th>
+                      <th className="px-3 py-2">Category</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E3D2B4]/60 bg-white/60">
+                    {importPreview.validRows.slice(0, 8).map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="px-3 py-2 font-medium text-[#241F1C]">{row.name}</td>
+                        <td className="px-3 py-2 text-[#5B5347]">Tk {row.price}</td>
+                        <td className="px-3 py-2 text-[#5B5347]">{row.stock_quantity}</td>
+                        <td className="px-3 py-2 text-[#8A7C63]">{row.category || '-'}</td>
+                        <td className="px-3 py-2 capitalize text-[#5B5347]">{row.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {importPreview.validRows.length > 8 && (
+                  <p className="px-3 py-2 text-[11px] text-[#8A7C63] bg-white/40">
+                    +{importPreview.validRows.length - 8} more row(s)
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={importing || importPreview.validRows.length === 0}
+                onClick={handleConfirmImport}
+                className="bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] text-xs sm:text-sm font-medium px-4 py-2 rounded-lg"
+              >
+                {importing
+                  ? 'Importing...'
+                  : `Import ${importPreview.validRows.length} Product(s)`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="text-xs sm:text-sm text-[#5B5347] px-3 py-2"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <p className="text-[#8A7C63]">Loading…</p>
         ) : products.length === 0 ? (
           <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-8 py-12 text-center">
-            <p className="text-[#6B6055]">No products yet. Add your first one.</p>
+            <p className="text-[#6B6055]">No products yet. Add your first one or import a CSV.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {products.map((product) => (
-              <div
-                key={product.id}
-                className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] overflow-hidden"
-              >
-                {product.image_url ? (
-                  <img
-                    src={product.image_url}
-                    alt={product.name}
-                    className="w-full h-40 object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-40 bg-[#E3D2B4] flex items-center justify-center text-[#8A7C63] text-sm">
-                    No image
+            {products.map((product) => {
+              const status = product.status || 'active'
+              const isConfirming = confirmDeleteId === product.id
+              const lowStock = isLowStock(product)
+              const { hasDiscount, discountPercent } = getDiscountInfo(
+                product.price,
+                product.compare_at_price
+              )
+              const variantCount = Array.isArray(product.variants)
+                ? product.variants.length
+                : 0
+
+              return (
+                <div
+                  key={product.id}
+                  className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] overflow-hidden flex flex-col"
+                >
+                  <div className="relative">
+                    {product.image_url ? (
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        className="w-full h-40 object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-40 bg-[#E3D2B4] flex items-center justify-center text-[#8A7C63] text-sm">
+                        No image
+                      </div>
+                    )}
+                    {lowStock && (
+                      <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                        {product.stock_quantity === 0 ? 'Out of stock' : 'Low Stock'}
+                      </span>
+                    )}
+                    {hasDiscount && (
+                      <span className="absolute top-2.5 right-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#A6472F] text-[#FBF6EC]">
+                        -{discountPercent}%
+                      </span>
+                    )}
                   </div>
-                )}
-                <div className="p-4">
-                  <h3 className="font-semibold text-[#241F1C]">{product.name}</h3>
-                  <p className="text-sm text-[#6B6055]">৳{product.price}</p>
-                  <p className="text-xs text-[#8A7C63] mt-1">Stock: {product.stock_quantity}</p>
-                  <a
-                    href={`/dashboard/products/${product.id}/edit`}
-                    className="inline-block mt-2 text-xs font-medium text-[#A6472F] hover:underline"
-                  >
-                    Edit
-                  </a>
+                  <div className="p-4 flex-1 flex flex-col">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <h3 className="font-semibold text-[#241F1C] line-clamp-1">
+                        {product.name}
+                      </h3>
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-full font-medium capitalize shrink-0 ${
+                          STATUS_BADGE[status] || STATUS_BADGE.archived
+                        }`}
+                      >
+                        {status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-2">
+                      <p className="text-sm font-medium text-[#241F1C]">৳{product.price}</p>
+                      {hasDiscount && (
+                        <p className="text-xs text-[#8A7C63] line-through">
+                          ৳{product.compare_at_price}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#8A7C63] mt-1">
+                      Stock: {product.stock_quantity}
+                      {variantCount > 0 ? ` · ${variantCount} variant group(s)` : ''}
+                    </p>
+
+                    <div className="mt-3 pt-3 border-t border-[#E3D2B4]/70 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs text-[#8A7C63]">Status</label>
+                        <select
+                          value={status === 'inactive' ? 'draft' : status}
+                          disabled={updatingId === product.id}
+                          onChange={(e) => handleStatusChange(product.id, e.target.value)}
+                          className="text-xs border border-[#DDCBAE] rounded-lg px-2.5 py-1 bg-white/70 text-[#241F1C] outline-none focus:border-[#A6472F] disabled:opacity-50"
+                        >
+                          <option value="active">Active</option>
+                          <option value="draft">Draft</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                      </div>
+
+                      {isConfirming ? (
+                        <div className="bg-[#A6472F]/10 rounded-lg p-2.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#A6472F]">
+                            Delete product?
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(product.id)}
+                              disabled={deletingId === product.id}
+                              className="text-xs bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] font-medium px-2.5 py-1 rounded-md"
+                            >
+                              {deletingId === product.id ? 'Deleting...' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              disabled={deletingId === product.id}
+                              className="text-xs text-[#5B5347] hover:text-[#241F1C] font-medium px-1.5 py-1"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between pt-0.5">
+                          <Link
+                            href={`/dashboard/products/${product.id}/edit`}
+                            className="text-xs font-medium text-[#A6472F] hover:underline"
+                          >
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(product.id)}
+                            className="text-xs font-medium text-[#8A7C63] hover:text-[#A6472F]"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

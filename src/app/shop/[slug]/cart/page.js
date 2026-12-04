@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { getCartItemKey } from '@/utils/products'
 
 export default function Cart() {
   const { slug } = useParams()
@@ -36,19 +38,21 @@ export default function Cart() {
     load()
   }, [cartKey, slug])
 
-  const updateQuantity = (id, newQuantity) => {
+  const updateQuantity = (itemKey, newQuantity) => {
     if (newQuantity < 1) return
     const updatedCart = cart.map((item) =>
-      item.id === id ? { ...item, quantity: newQuantity } : item
+      getCartItemKey(item) === itemKey ? { ...item, quantity: newQuantity } : item
     )
     setCart(updatedCart)
     localStorage.setItem(cartKey, JSON.stringify(updatedCart))
+    window.dispatchEvent(new Event('bazarhq-cart-updated'))
   }
 
-  const removeItem = (id) => {
-    const updatedCart = cart.filter((item) => item.id !== id)
+  const removeItem = (itemKey) => {
+    const updatedCart = cart.filter((item) => getCartItemKey(item) !== itemKey)
     setCart(updatedCart)
     localStorage.setItem(cartKey, JSON.stringify(updatedCart))
+    window.dispatchEvent(new Event('bazarhq-cart-updated'))
   }
 
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -75,9 +79,9 @@ export default function Cart() {
         style={{ backgroundColor: `color-mix(in srgb, ${accent} 18%, #FBF6EC)` }}
         className="border-b border-[#E3D2B4] px-6 py-4 flex items-center gap-4"
       >
-        <a href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
+        <Link href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
           Continue shopping
-        </a>
+        </Link>
       </div>
 
       <div className="max-w-2xl mx-auto px-6 py-10">
@@ -86,66 +90,72 @@ export default function Cart() {
         {cart.length === 0 ? (
           <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-8 py-12 text-center">
             <p className="text-[#6B6055] mb-4">Your cart is empty.</p>
-            <a
+            <Link
               href={`/shop/${slug}`}
               className="font-medium hover:underline"
               style={{ color: accent }}
             >
               Browse products
-            </a>
+            </Link>
           </div>
         ) : (
           <>
             <div className="space-y-3 mb-6">
-              {cart.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-4 flex items-center gap-4"
-                >
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      className="w-16 h-16 object-cover rounded-lg"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 bg-[#E3D2B4] rounded-lg flex items-center justify-center text-xs text-[#8A7C63]">
-                      No image
-                    </div>
-                  )}
-
-                  <div className="flex-1">
-                    <h3 className="font-medium text-[#241F1C]">{item.name}</h3>
-                    <p className="text-sm font-medium" style={{ color: accent }}>
-                      Tk {item.price}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                      className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
-                    >
-                      -
-                    </button>
-                    <span className="w-6 text-center text-[#241F1C]">{item.quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                      className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={() => removeItem(item.id)}
-                    className="text-sm hover:underline"
-                    style={{ color: accent }}
+              {cart.map((item) => {
+                const itemKey = getCartItemKey(item)
+                return (
+                  <div
+                    key={itemKey}
+                    className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-4 flex items-center gap-4"
                   >
-                    Remove
-                  </button>
-                </div>
-              ))}
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="w-16 h-16 object-cover rounded-lg"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 bg-[#E3D2B4] rounded-lg flex items-center justify-center text-xs text-[#8A7C63]">
+                        No image
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-medium text-[#241F1C] truncate">{item.name}</h3>
+                      {item.selected_variant && (
+                        <p className="text-xs text-[#8A7C63]">{item.selected_variant}</p>
+                      )}
+                      <p className="text-sm font-medium" style={{ color: accent }}>
+                        Tk {item.price}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => updateQuantity(itemKey, item.quantity - 1)}
+                        className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
+                      >
+                        -
+                      </button>
+                      <span className="w-6 text-center text-[#241F1C]">{item.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(itemKey, item.quantity + 1)}
+                        className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={() => removeItem(itemKey)}
+                      className="text-sm hover:underline"
+                      style={{ color: accent }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )
+              })}
             </div>
 
             <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 flex items-center justify-between mb-4">
@@ -155,13 +165,13 @@ export default function Cart() {
               </span>
             </div>
 
-            <a
+            <Link
               href={`/shop/${slug}/checkout`}
               style={{ backgroundColor: accent }}
               className="block text-center w-full text-[#FBF6EC] font-medium py-3 rounded-lg transition-opacity hover:opacity-90"
             >
               Proceed to checkout
-            </a>
+            </Link>
           </>
         )}
       </div>

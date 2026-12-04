@@ -1,15 +1,28 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { SHOP_TEMPLATES } from '@/utils/templates'
+import { getThemeConfigForTemplate } from '@/theme/presets'
 
-export default function CreateShop() {
+function CreateShopForm() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
   const [shopName, setShopName] = useState('')
   const [slug, setSlug] = useState('')
+  const [selectedTemplate, setSelectedTemplate] = useState(() => {
+    const fromQuery = searchParams.get('template')
+    const fromStorage =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('bazarhq_pending_template')
+        : null
+    const candidate = fromQuery || fromStorage || ''
+    return SHOP_TEMPLATES.some((t) => t.slug === candidate) ? candidate : ''
+  })
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
-  const router = useRouter()
 
   const handleNameChange = (value) => {
     setShopName(value)
@@ -36,33 +49,38 @@ export default function CreateShop() {
       return
     }
 
-    const { data, error } = await supabase
+    const { themeColor, themeConfig } = getThemeConfigForTemplate(selectedTemplate)
+
+    const { error: insertError } = await supabase
       .from('shops')
       .insert({
         owner_id: user.id,
         name: shopName,
         slug: slug,
+        theme_color: themeColor,
+        theme_config: themeConfig,
       })
       .select()
       .single()
 
     setLoading(false)
 
-    if (error) {
-      if (error.code === '23505') {
+    if (insertError) {
+      if (insertError.code === '23505') {
         setError('This shop URL is already taken. Try a different name.')
       } else {
-        setError(error.message)
+        setError(insertError.message)
       }
       return
     }
 
+    localStorage.removeItem('bazarhq_pending_template')
     router.push('/dashboard')
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F7EFE0] px-4">
-      <div className="w-full max-w-sm bg-[#FBF6EC] rounded-2xl shadow-xl border border-[#E3D2B4] px-8 py-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7EFE0] px-4 py-8">
+      <div className="w-full max-w-md bg-[#FBF6EC] rounded-2xl shadow-xl border border-[#E3D2B4] px-8 py-8">
         <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium mb-3">
           BazarHQ · Setup
         </p>
@@ -97,6 +115,38 @@ export default function CreateShop() {
             </p>
           )}
 
+          <div>
+            <label className="block text-xs font-medium text-[#5B5347] mb-2">
+              Starter template
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {SHOP_TEMPLATES.map((template) => {
+                const active = selectedTemplate === template.slug
+                return (
+                  <button
+                    key={template.slug}
+                    type="button"
+                    onClick={() => setSelectedTemplate(active ? '' : template.slug)}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                      active
+                        ? 'border-[#A6472F] bg-[#A6472F]/10 text-[#241F1C] font-semibold'
+                        : 'border-[#E3D2B4] bg-white/50 text-[#5B5347] hover:border-[#A6472F]/60'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: template.color }}
+                    />
+                    <span className="truncate">{template.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-[11px] text-[#8A7C63] mt-1.5">
+              You can customize colors, fonts, and layout anytime in Theme Studio.
+            </p>
+          </div>
+
           {error && (
             <p className="text-sm text-[#A6472F] bg-[#A6472F]/10 px-3 py-2 rounded-lg">
               {error}
@@ -113,5 +163,19 @@ export default function CreateShop() {
         </form>
       </div>
     </div>
+  )
+}
+
+export default function CreateShop() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#F7EFE0]">
+          <p className="text-[#8A7C63]">Loading...</p>
+        </div>
+      }
+    >
+      <CreateShopForm />
+    </Suspense>
   )
 }

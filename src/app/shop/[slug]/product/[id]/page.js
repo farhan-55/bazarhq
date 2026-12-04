@@ -1,8 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import {
+  buildVariantLabel,
+  getDiscountInfo,
+  normalizeVariants,
+} from '@/utils/products'
 
 export default function ProductDetail() {
   const { slug, id } = useParams()
@@ -10,6 +16,7 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(null)
   const [accent, setAccent] = useState('#A6472F')
   const [activeImage, setActiveImage] = useState(null)
+  const [selectedOptions, setSelectedOptions] = useState({})
   const [loading, setLoading] = useState(true)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
@@ -43,40 +50,18 @@ export default function ProductDetail() {
       }
 
       setProduct(data)
-      const images = data.image_urls && data.image_urls.length > 0
-        ? data.image_urls
-        : data.image_url
-        ? [data.image_url]
-        : []
+      const images =
+        data.image_urls && data.image_urls.length > 0
+          ? data.image_urls
+          : data.image_url
+          ? [data.image_url]
+          : []
       setActiveImage(images[0] || null)
       setLoading(false)
     }
 
     loadProduct()
   }, [id, slug, router])
-
-  const handleAddToCart = () => {
-    const cartKey = `cart_${slug}`
-    const existingCart = JSON.parse(localStorage.getItem(cartKey) || '[]')
-
-    const existingItemIndex = existingCart.findIndex((item) => item.id === product.id)
-
-    if (existingItemIndex > -1) {
-      existingCart[existingItemIndex].quantity += quantity
-    } else {
-      existingCart.push({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image_url: product.image_url,
-        quantity: quantity,
-      })
-    }
-
-    localStorage.setItem(cartKey, JSON.stringify(existingCart))
-    setAdded(true)
-    setTimeout(() => setAdded(false), 2000)
-  }
 
   if (loading) {
     return (
@@ -86,13 +71,91 @@ export default function ProductDetail() {
     )
   }
 
-  const images = product.image_urls && product.image_urls.length > 0
-    ? product.image_urls
-    : product.image_url
-    ? [product.image_url]
-    : []
+  const variants = normalizeVariants(product.variants)
+  const hasVariants = variants.length > 0
+  const allVariantsSelected =
+    !hasVariants || variants.every((g) => Boolean(selectedOptions[g.name]))
 
-  const outOfStock = product.stock_quantity <= 0
+  let effectivePrice = Number(product.price)
+  let effectiveStock = Number(product.stock_quantity ?? 0)
+
+  if (hasVariants) {
+    const matchedOptions = variants
+      .map((g) => g.options.find((o) => o.value === selectedOptions[g.name]))
+      .filter(Boolean)
+
+    matchedOptions.forEach((opt) => {
+      if (opt.price !== null && opt.price !== undefined && !Number.isNaN(Number(opt.price))) {
+        effectivePrice = Number(opt.price)
+      }
+    })
+
+    if (allVariantsSelected && matchedOptions.length > 0) {
+      effectiveStock = Math.min(...matchedOptions.map((o) => Number(o.stock ?? 0)))
+    }
+  }
+
+  const { hasDiscount, discountPercent } = getDiscountInfo(
+    effectivePrice,
+    product.compare_at_price
+  )
+
+  const outOfStock = effectiveStock <= 0
+  const selectedVariantLabel = hasVariants && allVariantsSelected
+    ? buildVariantLabel(variants, selectedOptions)
+    : null
+
+  const handleSelectOption = (groupName, value) => {
+    setSelectedOptions((prev) => ({ ...prev, [groupName]: value }))
+    setQuantity(1)
+  }
+
+  const handleAddToCart = () => {
+    if (!allVariantsSelected || outOfStock) return
+    const cartKey = `cart_${slug}`
+    const existingCart = JSON.parse(localStorage.getItem(cartKey) || '[]')
+
+    const existingItemIndex = existingCart.findIndex(
+      (item) =>
+        item.id === product.id &&
+        (item.selected_variant || null) === (selectedVariantLabel || null)
+    )
+
+    if (existingItemIndex > -1) {
+      existingCart[existingItemIndex].quantity += quantity
+      existingCart[existingItemIndex].price = effectivePrice
+    } else {
+      existingCart.push({
+        id: product.id,
+        name: product.name,
+        price: effectivePrice,
+        selected_variant: selectedVariantLabel,
+        image_url: product.image_url,
+        quantity,
+      })
+    }
+
+    localStorage.setItem(cartKey, JSON.stringify(existingCart))
+    window.dispatchEvent(new Event('bazarhq-cart-updated'))
+    setAdded(true)
+    setTimeout(() => setAdded(false), 2000)
+  }
+
+  const images =
+    product.image_urls && product.image_urls.length > 0
+      ? product.image_urls
+      : product.image_url
+      ? [product.image_url]
+      : []
+
+  const buttonDisabled = !allVariantsSelected || outOfStock
+  const buttonLabel = !allVariantsSelected
+    ? 'Select options'
+    : outOfStock
+    ? 'Out of stock'
+    : added
+    ? 'Added to cart'
+    : 'Add to cart'
 
   return (
     <div
@@ -108,12 +171,12 @@ export default function ProductDetail() {
         style={{ backgroundColor: `color-mix(in srgb, ${accent} 18%, #FBF6EC)` }}
         className="border-b border-[#E3D2B4] px-6 py-4 flex items-center justify-between"
       >
-        <a href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
+        <Link href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
           Back to shop
-        </a>
-        <a href={`/shop/${slug}/cart`} className="text-sm font-medium text-[var(--accent)] hover:underline">
+        </Link>
+        <Link href={`/shop/${slug}/cart`} className="text-sm font-medium text-[var(--accent)] hover:underline">
           View cart
-        </a>
+        </Link>
       </div>
 
       <div className="max-w-3xl mx-auto px-6 py-10">
@@ -150,9 +213,25 @@ export default function ProductDetail() {
 
           <div>
             <h1 className="text-2xl font-semibold text-[#241F1C] mb-2">{product.name}</h1>
-            <p className="text-2xl font-semibold mb-4" style={{ color: accent }}>
-              Tk {product.price}
-            </p>
+
+            <div className="flex items-center gap-3 mb-4 flex-wrap">
+              <p className="text-2xl font-semibold" style={{ color: accent }}>
+                Tk {effectivePrice}
+              </p>
+              {hasDiscount && (
+                <>
+                  <span className="text-base text-[#8A7C63] line-through">
+                    Tk {product.compare_at_price}
+                  </span>
+                  <span
+                    className="text-xs font-semibold px-2.5 py-0.5 rounded-full text-white"
+                    style={{ backgroundColor: accent }}
+                  >
+                    Save {discountPercent}%
+                  </span>
+                </>
+              )}
+            </div>
 
             {product.description && (
               <p className="text-[#6B6055] mb-6">{product.description}</p>
@@ -162,24 +241,75 @@ export default function ProductDetail() {
               <p className="text-xs text-[#8A7C63] mb-4">Category: {product.category}</p>
             )}
 
+            {/* Variant selectors */}
+            {hasVariants && (
+              <div className="space-y-4 mb-6">
+                {variants.map((group) => (
+                  <div key={group.name}>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B5347] mb-2">
+                      {group.name}
+                      {selectedOptions[group.name] ? `: ${selectedOptions[group.name]}` : ''}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {group.options.map((opt) => {
+                        const isSelected = selectedOptions[group.name] === opt.value
+                        const optOutOfStock = Number(opt.stock ?? 0) <= 0
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => handleSelectOption(group.name, opt.value)}
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                              optOutOfStock ? 'opacity-50' : ''
+                            }`}
+                            style={
+                              isSelected
+                                ? {
+                                    backgroundColor: accent,
+                                    borderColor: accent,
+                                    color: '#FBF6EC',
+                                  }
+                                : {
+                                    backgroundColor: '#FBF6EC',
+                                    borderColor: '#DDCBAE',
+                                    color: '#241F1C',
+                                  }
+                            }
+                          >
+                            {opt.value}
+                            {opt.price !== null && opt.price !== undefined ? ` (Tk ${opt.price})` : ''}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <p className="text-xs text-[#8A7C63] mb-6">
-              {outOfStock ? (
+              {hasVariants && !allVariantsSelected ? (
+                'Select options to check availability'
+              ) : outOfStock ? (
                 <span className="text-red-600 font-medium">Out of stock</span>
               ) : (
-                `${product.stock_quantity} in stock`
+                `${effectiveStock} in stock`
               )}
             </p>
 
-            {!outOfStock && (
+            {allVariantsSelected && !outOfStock && (
               <div className="flex items-center gap-3 mb-6">
                 <label className="text-sm text-[#5B5347]">Quantity</label>
                 <input
                   type="number"
                   min="1"
-                  max={product.stock_quantity}
+                  max={effectiveStock}
                   value={quantity}
                   onChange={(e) => {
-                    const val = Math.max(1, Math.min(product.stock_quantity, parseInt(e.target.value) || 1))
+                    const val = Math.max(
+                      1,
+                      Math.min(effectiveStock, parseInt(e.target.value, 10) || 1)
+                    )
                     setQuantity(val)
                   }}
                   className="w-16 bg-transparent border-b-2 border-[#DDCBAE] focus:border-[var(--accent)] outline-none py-1 text-center text-[#241F1C]"
@@ -189,11 +319,11 @@ export default function ProductDetail() {
 
             <button
               onClick={handleAddToCart}
-              disabled={outOfStock}
-              style={{ backgroundColor: outOfStock ? '#DDCBAE' : accent }}
+              disabled={buttonDisabled}
+              style={{ backgroundColor: buttonDisabled ? '#DDCBAE' : accent }}
               className="w-full text-[#FBF6EC] font-medium py-3 rounded-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed"
             >
-              {outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
+              {buttonLabel}
             </button>
           </div>
         </div>

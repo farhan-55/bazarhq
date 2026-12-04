@@ -1,4 +1,4 @@
-﻿export const PRESETS = [
+export const PRESETS = [
   {
     id: "warm-market",
     name: "Heritage",
@@ -79,14 +79,101 @@ export const LAYOUT_PRESETS = [
 ]
 
 export function getDefaultLayout() {
-  return { layoutPreset: "classic", blocks: LAYOUT_PRESETS[0].blocks }
+  const defaultLayout = LAYOUT_PRESETS[0]
+  return {
+    layoutPreset: defaultLayout.id,
+    blocks: defaultLayout.blocks.map((b) => ({ ...b, props: { ...b.props } })),
+  }
 }
 
-export function buildThemeConfig(preset) {
+export function buildThemeConfig(preset, layoutId = "classic", fontOverride) {
+  const layoutPreset = LAYOUT_PRESETS.find((lp) => lp.id === layoutId) || LAYOUT_PRESETS[0]
   return {
     preset: preset.id,
-    palette: preset.palette,
-    font: preset.font,
-    layout: getDefaultLayout(),
+    palette: { ...preset.palette },
+    font: fontOverride || preset.font,
+    layout: {
+      layoutPreset: layoutPreset.id,
+      blocks: layoutPreset.blocks.map((b) => ({ ...b, props: { ...b.props } })),
+    },
+  }
+}
+
+const TEMPLATE_PRESET_MAP = {
+  fashion: {
+    presetId: "warm-market",
+    layoutId: "boutique-showcase",
+    font: "serif",
+    accent: "#A6472F",
+  },
+  electronics: {
+    presetId: "minimal-mono",
+    layoutId: "minimal-grid",
+    font: "system",
+    accent: "#3B4C6B",
+  },
+  grocery: {
+    presetId: "warm-market",
+    layoutId: "category-first",
+    font: "system",
+    accent: "#4B6350",
+    paletteOverrides: {
+      accent: "#4B6350",
+      background: "#F8FAF7",
+      surface: "#FFFFFF",
+      border: "#D9E4D8",
+      text: "#1D2A1F",
+      muted: "#667A68",
+    },
+  },
+  handicrafts: {
+    presetId: "boutique",
+    layoutId: "boutique-showcase",
+    font: "serif",
+    accent: "#A67C2E",
+    paletteOverrides: {
+      accent: "#A67C2E",
+      background: "#FCF8EF",
+      surface: "#FFFFFF",
+      border: "#EADDC2",
+      text: "#2B2418",
+      muted: "#877657",
+    },
+  },
+  food: {
+    presetId: "warm-market",
+    layoutId: "classic",
+    font: "system",
+    accent: "#8C3B3B",
+    paletteOverrides: {
+      accent: "#8C3B3B",
+      background: "#FDF8F5",
+      surface: "#FFFFFF",
+      border: "#EAD4CC",
+      text: "#291B1B",
+      muted: "#856767",
+    },
+  },
+}
+
+export function getThemeConfigForTemplate(templateSlug) {
+  const mapping = TEMPLATE_PRESET_MAP[templateSlug]
+  if (!mapping) {
+    const fallbackPreset = PRESETS[0]
+    return {
+      themeColor: fallbackPreset.palette.accent,
+      themeConfig: buildThemeConfig(fallbackPreset),
+    }
+  }
+
+  const basePreset = PRESETS.find((p) => p.id === mapping.presetId) || PRESETS[0]
+  const themeConfig = buildThemeConfig(basePreset, mapping.layoutId, mapping.font)
+  if (mapping.paletteOverrides) {
+    themeConfig.palette = { ...themeConfig.palette, ...mapping.paletteOverrides }
+  }
+
+  return {
+    themeColor: mapping.accent,
+    themeConfig,
   }
 }

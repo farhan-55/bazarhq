@@ -195,14 +195,15 @@ export default function ThemeStudio() {
   const handleSave = async () => {
     setSaving(true)
     const supabase = createClient()
+    const payloadConfig = { ...themeConfig, customized: true }
     const { data, error: saveError } = await supabase
       .from("shops")
-      .update({ theme_config: themeConfig, hero_image_url: shop.hero_image_url })
+      .update({ theme_config: payloadConfig, hero_image_url: shop.hero_image_url })
       .eq("id", shop.id)
       .select()
       .single()
     setSaving(false)
-    if (!saveError) { setShop(data); setSaved(true) }
+    if (!saveError) { setShop(data); setThemeConfig(payloadConfig); setSaved(true) }
   }
 
   if (loading) {

@@ -1,14 +1,21 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 
-export default function SuperAdminLogin() {
+function SuperAdminLoginForm() {
+  const searchParams = useSearchParams()
+  const deniedParam = searchParams.get('error') === 'access_denied'
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(
+    deniedParam
+      ? 'Access denied. This account does not have Super Admin privileges.'
+      : null
+  )
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -114,5 +121,19 @@ export default function SuperAdminLogin() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function SuperAdminLogin() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#1C1917]">
+          <p className="text-[#8A7C63]">Loading...</p>
+        </div>
+      }
+    >
+      <SuperAdminLoginForm />
+    </Suspense>
   )
 }
