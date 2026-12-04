@@ -30,7 +30,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const body = await request.json()
-    const orderId = String(body?.order_id || '').trim()
+    const orderId = String(body?.order_id || body?.orderId || '').trim()
 
     if (!orderId) {
       return NextResponse.json({ error: 'order_id is required.' }, { status: 400 })
