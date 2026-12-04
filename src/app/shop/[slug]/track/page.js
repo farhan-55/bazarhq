@@ -34,6 +34,7 @@ function TrackOrderContent() {
 
   const initialOrderId = searchParams.get('orderId') || ''
   const initialPhone = searchParams.get('phone') || ''
+  const gatewayOutcome = searchParams.get('gateway') || ''
 
   const [orderId, setOrderId] = useState(initialOrderId)
   const [phone, setPhone] = useState(initialPhone)
@@ -43,6 +44,7 @@ function TrackOrderContent() {
   const [loading, setLoading] = useState(
     Boolean(initialOrderId && initialPhone)
   )
+  const [retryingPayment, setRetryingPayment] = useState(false)
   const [error, setError] = useState(null)
 
   const performLookup = async (targetOrderId, targetPhone) => {
@@ -113,6 +115,29 @@ function TrackOrderContent() {
     setLoading(true)
     setError(null)
     await performLookup(orderId, phone)
+  }
+
+  const handleRetryGatewayPayment = async () => {
+    if (!order?.id) return
+    setRetryingPayment(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/payments/sslcommerz/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: order.id }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json?.gatewayUrl) {
+        setError(json?.error || 'Could not launch SSLCommerz payment session.')
+        setRetryingPayment(false)
+        return
+      }
+      window.location.assign(json.gatewayUrl)
+    } catch (err) {
+      setError(err?.message || 'Failed to connect to payment gateway.')
+      setRetryingPayment(false)
+    }
   }
 
   const timelineMap = {}
@@ -224,6 +249,32 @@ function TrackOrderContent() {
 
         {order && (
           <div className="space-y-4">
+            {gatewayOutcome === 'paid' && order.payment_status === 'paid' && (
+              <div className="bg-green-50 border border-green-200 text-green-800 rounded-2xl px-5 py-3.5 text-sm font-medium">
+                Online payment verified via SSLCommerz{order.transaction_id ? ` (TrxID: ${order.transaction_id})` : ''}.
+              </div>
+            )}
+            {(gatewayOutcome === 'failed' || gatewayOutcome === 'cancelled') &&
+              order.payment_status !== 'paid' && (
+                <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl px-5 py-3.5 text-sm flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    {gatewayOutcome === 'cancelled'
+                      ? 'Online payment was cancelled at SSLCommerz.'
+                      : 'Online payment did not succeed.'}
+                  </span>
+                  {order.payment_method === 'sslcommerz' && order.status !== 'cancelled' && (
+                    <button
+                      type="button"
+                      disabled={retryingPayment}
+                      onClick={handleRetryGatewayPayment}
+                      className="text-xs font-semibold bg-[#A6472F] text-[#FBF6EC] px-3.5 py-2 rounded-lg hover:opacity-90 disabled:opacity-50"
+                    >
+                      {retryingPayment ? 'Redirecting...' : 'Retry SSLCommerz Payment'}
+                    </button>
+                  )}
+                </div>
+              )}
+
             {/* Status & Visual Timeline */}
             <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
@@ -304,19 +355,51 @@ function TrackOrderContent() {
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E3D2B4]">
                 <div>
                   <p className="text-xs text-[#8A7C63]">Payment method</p>
-                  <p className="text-sm font-medium text-[#241F1C]">
-                    {PAYMENT_METHOD_LABELS[order.payment_method] ||
-                      order.payment_method}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                        order.payment_method === 'sslcommerz'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-[#F7EFE0] border border-[#E3D2B4] text-[#241F1C]'
+                      }`}
+                    >
+                      {PAYMENT_METHOD_LABELS[order.payment_method] ||
+                        order.payment_method}
+                    </span>
+                    {order.payment_gateway_meta?.card_type && (
+                      <span className="text-xs text-[#6B6055]">
+                        via {order.payment_gateway_meta.card_type}
+                      </span>
+                    )}
+                  </div>
                   {order.transaction_id && (
-                    <p className="text-xs font-mono text-[#6B6055] mt-0.5">
+                    <p className="text-xs font-mono text-[#6B6055] mt-1">
                       TrxID: {order.transaction_id}
                     </p>
                   )}
+                  {order.payment_gateway_meta?.note && (
+                    <p className="text-[11px] text-[#8A7C63] mt-0.5">
+                      {order.payment_gateway_meta.note}
+                    </p>
+                  )}
                 </div>
-                <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${payMeta.badge}`}>
-                  {payMeta.label}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${payMeta.badge}`}>
+                    {payMeta.label}
+                  </span>
+                  {order.payment_method === 'sslcommerz' &&
+                    order.payment_status !== 'paid' &&
+                    order.status !== 'cancelled' && (
+                      <button
+                        type="button"
+                        disabled={retryingPayment}
+                        onClick={handleRetryGatewayPayment}
+                        className="text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-3 py-1 rounded-lg"
+                      >
+                        {retryingPayment ? 'Redirecting...' : 'Pay Now'}
+                      </button>
+                    )}
+                </div>
               </div>
 
               <div>

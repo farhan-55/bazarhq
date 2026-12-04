@@ -225,7 +225,13 @@ export default function OrdersList() {
 
                   <div className="mt-3 pt-3 border-t border-[#E3D2B4]/70 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-medium text-[#241F1C] bg-[#F7EFE0] border border-[#E3D2B4] px-2.5 py-1 rounded-lg">
+                      <span
+                        className={`font-medium px-2.5 py-1 rounded-lg border ${
+                          paymentMethod === 'sslcommerz'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200 font-semibold'
+                            : 'text-[#241F1C] bg-[#F7EFE0] border-[#E3D2B4]'
+                        }`}
+                      >
                         {PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod}
                       </span>
                       <span className={`px-2.5 py-1 rounded-full font-medium ${payMeta.badge}`}>
@@ -234,6 +240,11 @@ export default function OrdersList() {
                       {order.transaction_id && (
                         <span className="font-mono text-[#5B5347] bg-white/70 border border-[#E3D2B4] px-2 py-0.5 rounded">
                           TrxID: {order.transaction_id}
+                        </span>
+                      )}
+                      {order.payment_gateway_meta?.card_type && (
+                        <span className="text-[#6B6055]">
+                          ({order.payment_gateway_meta.card_type})
                         </span>
                       )}
                     </div>

@@ -41,8 +41,7 @@ export default function Checkout() {
   // Step 2: Payment
   const [paymentMethod, setPaymentMethod] = useState('')
   const [transactionId, setTransactionId] = useState('')
-  const [sslAuthorized, setSslAuthorized] = useState(false)
-  const [sslRef, setSslRef] = useState('')
+  const [gatewayFallbackOrder, setGatewayFallbackOrder] = useState(null)
 
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -162,19 +161,8 @@ export default function Checkout() {
         return
       }
     }
-    if (paymentMethod === 'sslcommerz' && !sslAuthorized) {
-      setError('Please complete the SSLCommerz Sandbox payment authorization first.')
-      return
-    }
 
     setStep(3)
-  }
-
-  const handleSimulateSsl = () => {
-    setError(null)
-    const ref = `SSL-${Date.now().toString().slice(-6)}`
-    setSslRef(ref)
-    setSslAuthorized(true)
   }
 
   const handlePlaceOrder = async () => {
@@ -183,12 +171,9 @@ export default function Checkout() {
 
     const supabase = createClient()
     const normalizedPhone = normalizeBdPhone(phone)
-    const txId =
-      paymentMethod === 'sslcommerz'
-        ? sslRef
-        : ['bkash', 'nagad', 'rocket'].includes(paymentMethod)
-        ? transactionId.trim()
-        : null
+    const txId = ['bkash', 'nagad', 'rocket'].includes(paymentMethod)
+      ? transactionId.trim()
+      : null
 
     const { data, error: rpcError } = await supabase.rpc('place_order', {
       p_shop_slug: slug,
@@ -206,15 +191,57 @@ export default function Checkout() {
       })),
     })
 
-    setSubmitting(false)
-
     if (rpcError || !data?.order_id) {
+      setSubmitting(false)
       setError(rpcError?.message || 'Could not place order. Please try again.')
       return
     }
 
     localStorage.removeItem(cartKey)
     window.dispatchEvent(new Event('bazarhq-cart-updated'))
+
+    if (paymentMethod === 'sslcommerz') {
+      try {
+        const initRes = await fetch('/api/payments/sslcommerz/init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_id: data.order_id,
+            customer_name: name.trim(),
+            customer_phone: normalizedPhone,
+            shop_slug: slug,
+          }),
+        })
+        const initJson = await initRes.json()
+        if (!initRes.ok || !initJson?.gatewayUrl) {
+          setSubmitting(false)
+          setGatewayFallbackOrder({
+            id: data.order_id,
+            phone: normalizedPhone,
+          })
+          setError(
+            initJson?.error ||
+              'Order was created, but payment gateway initialization failed. You can retry from your order tracker.'
+          )
+          return
+        }
+        window.location.assign(initJson.gatewayUrl)
+        return
+      } catch (initErr) {
+        setSubmitting(false)
+        setGatewayFallbackOrder({
+          id: data.order_id,
+          phone: normalizedPhone,
+        })
+        setError(
+          initErr?.message ||
+            'Order created, but could not reach the payment gateway.'
+        )
+        return
+      }
+    }
+
+    setSubmitting(false)
 
     setPlacedOrder({
       id: data.order_id,
@@ -629,47 +656,28 @@ export default function Checkout() {
                           }}
                         />
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-semibold text-[#241F1C]">
-                              SSLCommerz
+                              Online Payment (bKash / Nagad / Card via SSLCommerz)
                             </p>
                             <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
                               {paymentConfig.sslcommerz.sandbox !== false
                                 ? 'Sandbox'
-                                : 'Online'}
+                                : 'SSLCommerz'}
                             </span>
                           </div>
                           <p className="text-xs text-[#6B6055]">
-                            Cards, Mobile Banking & Net Banking
+                            Cards, bKash, Nagad & Net Banking via secure SSLCommerz checkout
                           </p>
                         </div>
                       </label>
 
                       {paymentMethod === 'sslcommerz' && (
                         <div className="mt-3 pt-3 border-t border-[#E3D2B4]">
-                          {sslAuthorized ? (
-                            <div className="bg-green-50 border border-green-200 rounded-lg px-3.5 py-2.5 text-xs text-green-800 flex items-center justify-between">
-                              <span>
-                                Sandbox payment authorized (Ref:{' '}
-                                <strong className="font-mono">{sslRef}</strong>)
-                              </span>
-                              <span>✓</span>
-                            </div>
-                          ) : (
-                            <div className="bg-[#F7EFE0] rounded-lg px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <p className="text-xs text-[#5B5347]">
-                                Simulated SSLCommerz gateway for Tk {total.toFixed(2)}.
-                              </p>
-                              <button
-                                type="button"
-                                onClick={handleSimulateSsl}
-                                style={{ backgroundColor: accent }}
-                                className="text-xs font-medium text-[#FBF6EC] px-3.5 py-2 rounded-lg shrink-0 hover:opacity-90"
-                              >
-                                Authorize Test Payment
-                              </button>
-                            </div>
-                          )}
+                          <div className="bg-[#F7EFE0] rounded-lg px-3.5 py-2.5 text-xs text-[#5B5347]">
+                            You will be securely redirected to SSLCommerz to complete Tk{' '}
+                            {total.toFixed(2)} payment after reviewing your order.
+                          </div>
                         </div>
                       )}
                     </div>
@@ -749,7 +757,9 @@ export default function Checkout() {
                     </button>
                   </div>
                   <p className="text-sm font-medium text-[#241F1C]">
-                    {PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod}
+                    {paymentMethod === 'sslcommerz'
+                      ? 'Online Payment (bKash / Nagad / Card via SSLCommerz)'
+                      : PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod}
                   </p>
                   {['bkash', 'nagad', 'rocket'].includes(paymentMethod) && (
                     <p className="text-xs text-[#5B5347]">
@@ -758,16 +768,26 @@ export default function Checkout() {
                     </p>
                   )}
                   {paymentMethod === 'sslcommerz' && (
-                    <p className="text-xs text-green-700">
-                      Sandbox Authorized (Ref: <span className="font-mono">{sslRef}</span>)
+                    <p className="text-xs text-blue-700">
+                      You will be redirected to SSLCommerz gateway upon placing order.
                     </p>
                   )}
                 </div>
 
                 {error && (
-                  <p className="text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg">
-                    {error}
-                  </p>
+                  <div className="text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg space-y-2">
+                    <p>{error}</p>
+                    {gatewayFallbackOrder && (
+                      <Link
+                        href={`/shop/${slug}/track?orderId=${gatewayFallbackOrder.id}&phone=${encodeURIComponent(
+                          gatewayFallbackOrder.phone
+                        )}`}
+                        className="inline-block text-xs font-semibold underline"
+                      >
+                        View Order #{gatewayFallbackOrder.id.slice(0, 8)} & Retry Payment →
+                      </Link>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex gap-3 pt-1">
@@ -786,7 +806,13 @@ export default function Checkout() {
                     style={{ backgroundColor: accent }}
                     className="flex-1 text-[#FBF6EC] font-medium py-3 rounded-lg transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    {submitting ? 'Placing order...' : `Place Order (Tk ${total.toFixed(2)})`}
+                    {submitting
+                      ? paymentMethod === 'sslcommerz'
+                        ? 'Redirecting to SSLCommerz...'
+                        : 'Placing order...'
+                      : paymentMethod === 'sslcommerz'
+                      ? `Proceed to Online Payment (Tk ${total.toFixed(2)})`
+                      : `Place Order (Tk ${total.toFixed(2)})`}
                   </button>
                 </div>
               </div>

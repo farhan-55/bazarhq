@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   payment_method text NOT NULL DEFAULT 'cod' CHECK (payment_method IN ('cod', 'bkash', 'nagad', 'rocket', 'sslcommerz')),
   payment_status text NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'pending_verification', 'paid', 'failed')),
   transaction_id text,
+  payment_gateway_meta jsonb NOT NULL DEFAULT '{}'::jsonb,
   cancellation_reason text,
   status_timeline jsonb NOT NULL DEFAULT '[]'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -95,6 +96,7 @@ CREATE INDEX IF NOT EXISTS idx_shops_owner_id ON public.shops(owner_id);
 CREATE INDEX IF NOT EXISTS idx_shops_published_created ON public.shops(is_published, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_products_shop_status ON public.products(shop_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON public.orders(shop_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_transaction_id ON public.orders(transaction_id) WHERE transaction_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON public.order_items(order_id);
 
 -- -----------------------------------------------------------------------------
@@ -150,6 +152,10 @@ AS $$
 DECLARE
   v_is_owner boolean;
 BEGIN
+  IF current_setting('bazarhq.in_place_order', true) = 'true' THEN
+    RETURN NEW;
+  END IF;
+
   SELECT EXISTS (
     SELECT 1
     FROM public.shops s
@@ -727,6 +733,7 @@ BEGIN
     'payment_method', v_order.payment_method,
     'payment_status', v_order.payment_status,
     'transaction_id', v_order.transaction_id,
+    'payment_gateway_meta', COALESCE(v_order.payment_gateway_meta, '{}'::jsonb),
     'customer_name', v_order.customer_name,
     'district', v_order.district,
     'delivery_address', v_order.delivery_address,
@@ -838,6 +845,8 @@ BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'Cart cannot be empty';
   END IF;
+
+  PERFORM set_config('bazarhq.in_place_order', 'true', true);
 
   SELECT *
   INTO v_shop
@@ -970,7 +979,6 @@ BEGIN
   END IF;
 
   v_payment_status := CASE
-    WHEN p_payment_method = 'sslcommerz' THEN 'paid'
     WHEN p_payment_method IN ('bkash', 'nagad', 'rocket') THEN 'pending_verification'
     ELSE 'pending'
   END;
@@ -987,6 +995,7 @@ BEGIN
     payment_method,
     payment_status,
     transaction_id,
+    payment_gateway_meta,
     status_timeline
   )
   VALUES (
@@ -1001,6 +1010,10 @@ BEGIN
     p_payment_method,
     v_payment_status,
     v_tx_id,
+    CASE
+      WHEN p_payment_method = 'sslcommerz' THEN jsonb_build_object('gateway', 'sslcommerz', 'initiated_at', v_now)
+      ELSE '{}'::jsonb
+    END,
     jsonb_build_array(jsonb_build_object('status', 'pending', 'timestamp', v_now))
   )
   RETURNING * INTO v_order;
@@ -1223,3 +1236,186 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.admin_toggle_merchant_suspension(uuid, boolean, text) TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 8. SSLCOMMERZ PAYMENT GATEWAY RPCS
+-- -----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.get_gateway_order_context(p_order_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_shop public.shops%ROWTYPE;
+BEGIN
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id;
+
+  IF NOT FOUND OR v_order.payment_method <> 'sslcommerz' THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT *
+  INTO v_shop
+  FROM public.shops
+  WHERE id = v_order.shop_id
+    AND is_published = true;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'order_id', v_order.id,
+    'shop_id', v_shop.id,
+    'shop_name', v_shop.name,
+    'shop_slug', v_shop.slug,
+    'total_amount', v_order.total_amount,
+    'status', v_order.status,
+    'payment_method', v_order.payment_method,
+    'payment_status', v_order.payment_status,
+    'transaction_id', v_order.transaction_id,
+    'customer_name', v_order.customer_name,
+    'customer_phone', v_order.customer_phone,
+    'district', v_order.district,
+    'delivery_address', v_order.delivery_address,
+    'payment_gateway_meta', COALESCE(v_order.payment_gateway_meta, '{}'::jsonb),
+    'sslcommerz_enabled', COALESCE((v_shop.payment_config->'sslcommerz'->>'enabled')::boolean, false),
+    'sslcommerz_sandbox', COALESCE((v_shop.payment_config->'sslcommerz'->>'sandbox')::boolean, true),
+    'created_at', v_order.created_at
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_gateway_order_context(uuid) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.finalize_sslcommerz_payment(
+  p_order_id uuid,
+  p_payment_status text,
+  p_transaction_id text DEFAULT NULL,
+  p_gateway_meta jsonb DEFAULT '{}'::jsonb,
+  p_note text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_shop public.shops%ROWTYPE;
+  v_now timestamptz := now();
+  v_clean_tx text;
+  v_clean_note text;
+  v_next_meta jsonb;
+  v_next_timeline jsonb;
+BEGIN
+  IF p_payment_status NOT IN ('paid', 'failed', 'pending') THEN
+    RAISE EXCEPTION 'Invalid gateway payment status';
+  END IF;
+
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order not found';
+  END IF;
+
+  IF v_order.payment_method <> 'sslcommerz' THEN
+    RAISE EXCEPTION 'Order does not use SSLCommerz gateway';
+  END IF;
+
+  IF v_order.status = 'cancelled' THEN
+    RAISE EXCEPTION 'Cannot update payment for a cancelled order';
+  END IF;
+
+  SELECT *
+  INTO v_shop
+  FROM public.shops
+  WHERE id = v_order.shop_id;
+
+  v_clean_tx := NULLIF(trim(COALESCE(p_transaction_id, '')), '');
+  IF p_payment_status = 'paid' AND v_clean_tx IS NULL THEN
+    RAISE EXCEPTION 'Transaction ID is required to mark payment as paid';
+  END IF;
+
+  IF v_order.payment_status = 'paid' THEN
+    RETURN jsonb_build_object(
+      'order_id', v_order.id,
+      'shop_slug', v_shop.slug,
+      'customer_phone', v_order.customer_phone,
+      'payment_method', v_order.payment_method,
+      'payment_status', v_order.payment_status,
+      'transaction_id', v_order.transaction_id,
+      'total_amount', v_order.total_amount,
+      'status', v_order.status,
+      'status_timeline', v_order.status_timeline,
+      'payment_gateway_meta', COALESCE(v_order.payment_gateway_meta, '{}'::jsonb)
+    );
+  END IF;
+
+  v_clean_note := NULLIF(trim(COALESCE(p_note, '')), '');
+  IF v_clean_note IS NULL THEN
+    v_clean_note := CASE
+      WHEN p_payment_status = 'paid' THEN 'Payment verified via SSLCommerz (' || v_clean_tx || ')'
+      WHEN p_payment_status = 'failed' THEN 'Online payment failed or cancelled at SSLCommerz gateway'
+      ELSE 'Online payment initiated'
+    END;
+  END IF;
+
+  v_next_meta := COALESCE(v_order.payment_gateway_meta, '{}'::jsonb)
+    || COALESCE(p_gateway_meta, '{}'::jsonb)
+    || jsonb_build_object(
+      'gateway', 'sslcommerz',
+      'note', v_clean_note,
+      'updated_at', v_now
+    );
+
+  IF p_payment_status IN ('paid', 'failed') THEN
+    v_next_timeline := COALESCE(v_order.status_timeline, '[]'::jsonb) || jsonb_build_array(
+      jsonb_build_object(
+        'status', CASE WHEN p_payment_status = 'paid' THEN 'payment_paid' ELSE 'payment_failed' END,
+        'timestamp', v_now,
+        'note', v_clean_note
+      )
+    );
+  ELSE
+    v_next_timeline := COALESCE(v_order.status_timeline, '[]'::jsonb);
+  END IF;
+
+  UPDATE public.orders
+  SET
+    payment_status = p_payment_status,
+    transaction_id = COALESCE(v_clean_tx, transaction_id),
+    payment_gateway_meta = v_next_meta,
+    status_timeline = v_next_timeline
+  WHERE id = v_order.id
+  RETURNING * INTO v_order;
+
+  RETURN jsonb_build_object(
+    'order_id', v_order.id,
+    'shop_slug', v_shop.slug,
+    'customer_phone', v_order.customer_phone,
+    'payment_method', v_order.payment_method,
+    'payment_status', v_order.payment_status,
+    'transaction_id', v_order.transaction_id,
+    'total_amount', v_order.total_amount,
+    'status', v_order.status,
+    'status_timeline', v_order.status_timeline,
+    'payment_gateway_meta', v_order.payment_gateway_meta
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.finalize_sslcommerz_payment(
+  uuid, text, text, jsonb, text
+) TO anon, authenticated;

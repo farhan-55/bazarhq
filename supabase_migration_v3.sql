@@ -73,6 +73,10 @@ AS $$
 DECLARE
   v_is_owner boolean;
 BEGIN
+  IF current_setting('bazarhq.in_place_order', true) = 'true' THEN
+    RETURN NEW;
+  END IF;
+
   SELECT EXISTS (
     SELECT 1
     FROM public.shops s
@@ -164,6 +168,8 @@ BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'Cart cannot be empty';
   END IF;
+
+  PERFORM set_config('bazarhq.in_place_order', 'true', true);
 
   SELECT *
   INTO v_shop

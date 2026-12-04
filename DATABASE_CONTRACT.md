@@ -2,7 +2,7 @@
 
 This document defines the canonical PostgreSQL schema, JSONB contracts, RPC endpoints, Row Level Security (RLS) rules, and Storage bucket shared by the **BazarHQ Next.js Web App** and the **BazarHQ Mobile App**.
 
-> **Source of truth:** [supabase_schema.sql](./supabase_schema.sql) (fresh install) and incremental migrations (`supabase_migration_v2.sql`, `supabase_migration_v3.sql`, `supabase_migration_v4.sql`).
+> **Source of truth:** [supabase_schema.sql](./supabase_schema.sql) (fresh install) and incremental migrations (`supabase_migration_v2.sql`, `supabase_migration_v3.sql`, `supabase_migration_v4.sql`, `supabase_migration_v4_payment_gateway.sql`).
 
 ---
 
@@ -64,8 +64,9 @@ This document defines the canonical PostgreSQL schema, JSONB contracts, RPC endp
 | `total_amount` | `numeric(10,2)` | `NOT NULL CHECK (total_amount >= 0)` | Authoritative order total computed in DB |
 | `status` | `text` | `NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'shipped', 'delivered', 'cancelled'))` | Fulfillment status |
 | `payment_method` | `text` | `NOT NULL DEFAULT 'cod' CHECK (payment_method IN ('cod', 'bkash', 'nagad', 'rocket', 'sslcommerz'))` | Selected payment method |
-| `payment_status` | `text` | `NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'pending_verification', 'paid', 'failed'))` | Payment verification state |
-| `transaction_id` | `text` | nullable | MFS TrxID or SSLCommerz reference |
+| `payment_status` | `text` | `NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'pending_verification', 'paid', 'failed'))` | Payment verification state (`sslcommerz` starts `'pending'`, moves to `'paid'`/`'failed'` via gateway callback) |
+| `transaction_id` | `text` | nullable | MFS TrxID or SSLCommerz transaction reference |
+| `payment_gateway_meta` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb` | Gateway verification metadata (`gateway`, `mode`, `val_id`, `bank_tran_id`, `card_type`, `note`, `updated_at`) |
 | `cancellation_reason` | `text` | nullable | Reason when `status = 'cancelled'` |
 | `status_timeline` | `jsonb` | `NOT NULL DEFAULT '[]'::jsonb` | Chronological status history (see §2.4) |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Order timestamp |
@@ -168,10 +169,11 @@ Strictly an array of variant groups (`[]` when no variants):
 - When ordering, format `selected_variant` as `"<Group1>: <Option1>"` or `"<Group1>: <Option1>, <Group2>: <Option2>"` (joining groups with `", "` in group array order).
 
 ### 2.4 `orders.status_timeline`
-Chronological array of status entries:
+Chronological array of status & payment gateway events:
 ```json
 [
   { "status": "pending", "timestamp": "2026-12-03T12:00:00.000Z" },
+  { "status": "payment_paid", "timestamp": "2026-12-03T12:01:00.000Z", "note": "Payment verified via SSLCommerz (SSL-...)" },
   { "status": "confirmed", "timestamp": "2026-12-03T12:15:00.000Z" }
 ]
 ```
@@ -222,9 +224,16 @@ Atomically places an order from any client (`anon` or `authenticated`):
 ### 3.2 `public.track_order(p_shop_slug, p_order_id, p_phone)` (`SECURITY DEFINER`)
 Allows guest order lookup without exposing `orders` table rows to `anon`:
 - Normalizes digits and matches last 11 digits of `customer_phone` against `p_phone` for `p_order_id` in published shop `p_shop_slug`.
-- Returns `null` if not found, or `{ id, status, payment_method, payment_status, transaction_id, customer_name, district, delivery_address, delivery_note, total_amount, cancellation_reason, status_timeline, created_at, items: [{ id, product_id, product_name, selected_variant, price, quantity }], shop: { name, slug, theme_color, theme_config, contact_email, contact_phone } }`.
+- Returns `null` if not found, or `{ id, status, payment_method, payment_status, transaction_id, payment_gateway_meta, customer_name, district, delivery_address, delivery_note, total_amount, cancellation_reason, status_timeline, created_at, items: [{ id, product_id, product_name, selected_variant, price, quantity }], shop: { name, slug, theme_color, theme_config, contact_email, contact_phone } }`.
 
-### 3.3 `public.admin_toggle_merchant_suspension(p_merchant_id, p_suspend, p_reason)` (`SECURITY DEFINER`)
+### 3.3 `public.get_gateway_order_context(p_order_id)` (`SECURITY DEFINER`)
+Server-side gateway lookup for `sslcommerz` orders (`anon` / `authenticated`), returning `null` if order is not `sslcommerz` or shop is unpublished (never returns merchant secret passwords).
+
+### 3.4 `public.finalize_sslcommerz_payment(p_order_id, p_payment_status, p_transaction_id, p_gateway_meta, p_note)` (`SECURITY DEFINER`)
+Idempotently records SSLCommerz gateway confirmation/failure:
+- Updates `orders.payment_status` (`'paid' | 'failed'`), `orders.transaction_id`, `orders.payment_gateway_meta`, and appends a `'payment_paid'` / `'payment_failed'` event with `note` to `orders.status_timeline`.
+
+### 3.5 `public.admin_toggle_merchant_suspension(p_merchant_id, p_suspend, p_reason)` (`SECURITY DEFINER`)
 Super Admin-only RPC (`is_super_admin()`):
 - When `p_suspend = true` (requires non-empty `p_reason`): sets `profiles.is_suspended = true`, `profiles.suspension_reason = p_reason`, unpublishes all shops where `owner_id = p_merchant_id`, and inserts an entry into `audit_logs`.
 - When `p_suspend = false`: clears `is_suspended` and `suspension_reason`, and inserts a `'merchant_reinstated'` entry into `audit_logs`.
