@@ -180,21 +180,16 @@ export default function ProductsList() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] px-4 sm:px-6 py-8 sm:py-10">
-      <div className="max-w-4xl mx-auto">
-        <Link
-          href="/dashboard"
-          className="inline-block text-sm text-[#8A7C63] hover:text-[#A6472F] mb-4"
-        >
-          Back to dashboard
-        </Link>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div className="px-4 sm:px-6 py-8 sm:py-10">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
           <div>
-            <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
-              BazarHQ - Products
+            <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
+              Catalog &amp; Inventory
             </p>
-            <h1 className="text-[26px] font-semibold text-[#241F1C]">Your products</h1>
+            <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1">
+              Your products
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -209,7 +204,7 @@ export default function ProductsList() {
               type="button"
               onClick={() => csvInputRef.current?.click()}
               disabled={!shopId}
-              className="bg-[#E3D2B4] hover:bg-[#DDCBAE] disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+              className="bg-[#FFFDF8] border border-[#DDCBAE] hover:border-[#A6472F]/60 disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-xl transition-colors text-xs sm:text-sm shadow-2xs cursor-pointer"
             >
               Import CSV
             </button>
@@ -217,13 +212,13 @@ export default function ProductsList() {
               type="button"
               onClick={handleExportCsv}
               disabled={products.length === 0}
-              className="bg-[#E3D2B4] hover:bg-[#DDCBAE] disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+              className="bg-[#FFFDF8] border border-[#DDCBAE] hover:border-[#A6472F]/60 disabled:opacity-50 text-[#5B5347] font-medium px-3.5 py-2.5 rounded-xl transition-colors text-xs sm:text-sm shadow-2xs cursor-pointer"
             >
               Export CSV
             </button>
             <Link
               href="/dashboard/products/new"
-              className="bg-[#A6472F] hover:bg-[#7C331F] text-[#FBF6EC] font-medium px-4 py-2.5 rounded-lg transition-colors text-xs sm:text-sm"
+              className="bg-[#A6472F] hover:bg-[#7C331F] text-[#FBF6EC] font-semibold px-4 py-2.5 rounded-xl shadow-xs transition-colors text-xs sm:text-sm"
             >
               + Add product
             </Link>
@@ -334,7 +329,7 @@ export default function ProductsList() {
             <p className="text-[#6B6055]">No products yet. Add your first one or import a CSV.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {products.map((product) => {
               const status = product.status || 'active'
               const isConfirming = confirmDeleteId === product.id
@@ -350,7 +345,7 @@ export default function ProductsList() {
               return (
                 <div
                   key={product.id}
-                  className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] overflow-hidden flex flex-col"
+                  className="group bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs hover:shadow-lg hover:border-[#A6472F]/40 transition-all overflow-hidden flex flex-col"
                 >
                   <div className="relative">
                     {product.image_url ? (

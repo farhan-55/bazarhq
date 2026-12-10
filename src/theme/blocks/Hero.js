@@ -5,29 +5,37 @@
   const subheading = props?.subheading
 
   return (
-    <div className="w-full aspect-[3/1] sm:aspect-[4/1] overflow-hidden relative">
-      <img
-        src={shop.hero_image_url}
-        alt={shop.name}
-        className="w-full h-full object-cover"
-      />
-      {(heading || subheading) && (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+      <div
+        className="w-full aspect-[21/9] sm:aspect-[3.4/1] rounded-3xl overflow-hidden relative shadow-lg border"
+        style={{ borderColor: "var(--color-border)" }}
+      >
+        <img
+          src={shop.hero_image_url}
+          alt={shop.name}
+          className="w-full h-full object-cover"
+        />
         <div
           className="absolute inset-0 flex flex-col items-center justify-center text-center px-6"
-          style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.15), rgba(0,0,0,0.45))" }}
+          style={{
+            background:
+              heading || subheading
+                ? "linear-gradient(to bottom, rgba(0,0,0,0.2), rgba(0,0,0,0.6))"
+                : "linear-gradient(to top, rgba(0,0,0,0.22), transparent 55%)",
+          }}
         >
           {heading && (
-            <h2 className="text-white text-2xl sm:text-4xl font-semibold tracking-tight drop-shadow-md">
+            <h2 className="text-white text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight drop-shadow-md max-w-2xl">
               {heading}
             </h2>
           )}
           {subheading && (
-            <p className="text-white/90 text-sm sm:text-base mt-2 drop-shadow-md">
+            <p className="text-white/90 text-sm sm:text-base mt-2.5 drop-shadow-md max-w-xl">
               {subheading}
             </p>
           )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

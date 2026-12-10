@@ -164,21 +164,32 @@ export default function OrdersList() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] print:bg-white px-4 sm:px-6 py-8 sm:py-10 print:p-0">
-      <div className={`max-w-3xl mx-auto ${invoiceOrder ? 'print:hidden' : ''}`}>
-        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
-          BazarHQ - Orders
-        </p>
-        <h1 className="text-[26px] font-semibold text-[#241F1C] mb-6">Incoming orders</h1>
+    <div className="print:bg-white px-4 sm:px-6 py-8 sm:py-10 print:p-0">
+      <div className={`max-w-5xl mx-auto ${invoiceOrder ? 'print:hidden' : ''}`}>
+        <div className="mb-7">
+          <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
+            Order Management
+          </p>
+          <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1">
+            Incoming orders
+          </h1>
+        </div>
 
         {loading ? (
-          <p className="text-[#8A7C63]">Loading...</p>
+          <div className="space-y-3 animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-32 bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4]" />
+            ))}
+          </div>
         ) : orders.length === 0 ? (
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-8 py-12 text-center">
-            <p className="text-[#6B6055]">No orders yet.</p>
+          <div className="bg-[#FFFDF8] rounded-3xl border border-[#E3D2B4] px-8 py-14 text-center shadow-xs">
+            <p className="text-[#6B6055] font-medium">No orders yet.</p>
+            <p className="text-xs text-[#8A7C63] mt-1">
+              Incoming customer orders will appear here automatically.
+            </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {orders.map((order) => {
               const paymentMethod = order.payment_method || 'cod'
               const paymentStatus = order.payment_status || 'pending'
@@ -189,7 +200,7 @@ export default function OrdersList() {
               return (
                 <div
                   key={order.id}
-                  className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5"
+                  className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs hover:shadow-md transition-shadow p-5 sm:p-6"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>

@@ -330,14 +330,14 @@ export default function Analytics() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] px-4 sm:px-6 py-8 sm:py-10">
+    <div className="px-4 sm:px-6 py-8 sm:py-10">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
-              BazarHQ - Analytics & Reports
+            <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
+              Analytics &amp; Reports
             </p>
-            <h1 className="text-[26px] font-semibold text-[#241F1C]">
+            <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1">
               Store Performance
             </h1>
           </div>
@@ -347,7 +347,7 @@ export default function Analytics() {
               type="button"
               onClick={handleExportOrdersCsv}
               disabled={filteredOrders.length === 0}
-              className="bg-[#E3D2B4] hover:bg-[#DDCBAE] disabled:opacity-50 text-[#241F1C] text-xs font-medium px-3.5 py-2 rounded-lg transition-colors"
+              className="bg-[#FFFDF8] border border-[#DDCBAE] hover:border-[#A6472F]/60 disabled:opacity-50 text-[#241F1C] text-xs font-medium px-3.5 py-2 rounded-xl transition-colors shadow-2xs cursor-pointer"
             >
               Export Orders CSV
             </button>
@@ -355,7 +355,7 @@ export default function Analytics() {
               type="button"
               onClick={handleExportRevenueSummaryCsv}
               disabled={filteredOrders.length === 0}
-              className="bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] text-xs font-medium px-3.5 py-2 rounded-lg transition-colors"
+              className="bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               Export Revenue Summary CSV
             </button>
@@ -364,20 +364,20 @@ export default function Analytics() {
 
         {/* Period Revenue Cards (excluding cancelled orders) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-5 py-4">
-            <p className="text-xs text-[#8A7C63] mb-1">Today&apos;s Revenue</p>
+          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+            <p className="text-xs font-medium text-[#8A7C63] mb-1">Today&apos;s Revenue</p>
             <p className="text-2xl font-semibold text-[#241F1C]">
               Tk {todayRevenue.toFixed(2)}
             </p>
           </div>
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-5 py-4">
-            <p className="text-xs text-[#8A7C63] mb-1">This Week (7d)</p>
+          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+            <p className="text-xs font-medium text-[#8A7C63] mb-1">This Week (7d)</p>
             <p className="text-2xl font-semibold text-[#241F1C]">
               Tk {weekRevenue.toFixed(2)}
             </p>
           </div>
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-5 py-4">
-            <p className="text-xs text-[#8A7C63] mb-1">This Month</p>
+          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+            <p className="text-xs font-medium text-[#8A7C63] mb-1">This Month</p>
             <p className="text-2xl font-semibold text-[#A6472F]">
               Tk {monthRevenue.toFixed(2)}
             </p>
@@ -385,7 +385,7 @@ export default function Analytics() {
         </div>
 
         {/* 30-Day Revenue Trend Chart (Lightweight CSS/SVG) */}
-        <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+        <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="font-semibold text-[#241F1C]">

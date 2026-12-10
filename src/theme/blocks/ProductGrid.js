@@ -3,11 +3,14 @@
 import Link from "next/link"
 import { useStorefront } from "../StorefrontContext"
 import { getDiscountInfo, isLowStock } from "@/utils/products"
+import { ArrowRight, PackageOpen } from "lucide-react"
 
 export default function ProductGrid({ products, slug, props }) {
   const { searchQuery, selectedCategory, clearFilters } = useStorefront()
   const columns = props?.columns || 4
-  const colClass = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[columns] || "sm:grid-cols-4"
+  const colClass =
+    { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[columns] ||
+    "sm:grid-cols-4"
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const filteredProducts = (products || []).filter((product) => {
@@ -27,24 +30,39 @@ export default function ProductGrid({ products, slug, props }) {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {!products || products.length === 0 ? (
         <div
-          className="rounded-2xl border px-8 py-12 text-center shadow-sm"
-          style={{ backgroundColor: "var(--color-surface)", borderColor: "var(--color-border)" }}
+          className="rounded-3xl border px-8 py-14 text-center shadow-xs"
+          style={{
+            backgroundColor: "var(--color-surface)",
+            borderColor: "var(--color-border)",
+          }}
         >
-          <p style={{ color: "var(--color-muted)" }}>No products available yet.</p>
+          <PackageOpen
+            className="w-8 h-8 mx-auto mb-3 opacity-60"
+            style={{ color: "var(--color-muted)" }}
+          />
+          <p className="font-medium" style={{ color: "var(--color-text)" }}>
+            No products available yet.
+          </p>
+          <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
+            Check back soon for new arrivals.
+          </p>
         </div>
       ) : filteredProducts.length === 0 ? (
         <div
-          className="rounded-2xl border px-8 py-12 text-center shadow-sm"
-          style={{ backgroundColor: "var(--color-surface)", borderColor: "var(--color-border)" }}
+          className="rounded-3xl border px-8 py-14 text-center shadow-xs"
+          style={{
+            backgroundColor: "var(--color-surface)",
+            borderColor: "var(--color-border)",
+          }}
         >
-          <p className="mb-3" style={{ color: "var(--color-muted)" }}>
+          <p className="mb-3 font-medium" style={{ color: "var(--color-muted)" }}>
             No products match your search{selectedCategory ? ` in "${selectedCategory}"` : ""}.
           </p>
           {hasFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="text-sm font-medium underline cursor-pointer"
+              className="text-sm font-semibold underline cursor-pointer"
               style={{ color: "var(--color-accent)" }}
             >
               Clear filters
@@ -64,7 +82,7 @@ export default function ProductGrid({ products, slug, props }) {
               <Link
                 key={product.id}
                 href={`/shop/${slug}/product/${product.id}`}
-                className="group rounded-2xl overflow-hidden bg-white shadow-sm hover:shadow-xl transition-all duration-300"
+                className="group rounded-2xl overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
                 style={{
                   backgroundColor: "var(--color-surface)",
                   border: "1px solid var(--color-border)",
@@ -75,12 +93,15 @@ export default function ProductGrid({ products, slug, props }) {
                     <img
                       src={product.image_url}
                       alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
+                      className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
                     />
                   ) : (
                     <div
                       className="w-full h-full flex items-center justify-center text-sm"
-                      style={{ backgroundColor: "var(--color-border)", color: "var(--color-muted)" }}
+                      style={{
+                        backgroundColor: "var(--color-border)",
+                        color: "var(--color-muted)",
+                      }}
                     >
                       No image
                     </div>
@@ -88,45 +109,67 @@ export default function ProductGrid({ products, slug, props }) {
                   {lowStock && (
                     <span
                       className="absolute top-3 left-3 text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full shadow-sm"
-                      style={{ backgroundColor: "var(--color-bg)", color: "var(--color-accent)" }}
+                      style={{
+                        backgroundColor: "var(--color-bg)",
+                        color: "var(--color-accent)",
+                      }}
                     >
                       Low stock
                     </span>
                   )}
                   {hasDiscount && (
                     <span
-                      className="absolute top-3 right-3 text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-sm text-white"
+                      className="absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm text-white"
                       style={{ backgroundColor: "var(--color-accent)" }}
                     >
                       -{discountPercent}%
                     </span>
                   )}
                 </div>
-                <div className="px-4 py-4">
-                  {product.category && (
-                    <p
-                      className="text-[10px] font-semibold uppercase tracking-wider mb-1.5"
-                      style={{ color: "var(--color-muted)" }}
-                    >
-                      {product.category}
-                    </p>
-                  )}
-                  <h3
-                    className="font-medium text-sm leading-snug mb-2 line-clamp-1"
-                    style={{ color: "var(--color-text)" }}
-                  >
-                    {product.name}
-                  </h3>
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    <p className="text-base font-semibold tracking-tight" style={{ color: "var(--color-accent)" }}>
-                      <span className="text-xs font-normal align-top mr-0.5" style={{ color: "var(--color-muted)" }}>Tk</span>
-                      {product.price}
-                    </p>
-                    {hasDiscount && (
-                      <span className="text-xs line-through" style={{ color: "var(--color-muted)" }}>
-                        Tk {product.compare_at_price}
-                      </span>
+                <div className="px-4 py-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    {product.category && (
+                      <p
+                        className="text-[10px] font-semibold uppercase tracking-wider mb-1"
+                        style={{ color: "var(--color-muted)" }}
+                      >
+                        {product.category}
+                      </p>
                     )}
+                    <h3
+                      className="font-semibold text-sm leading-snug mb-2 line-clamp-1"
+                      style={{ color: "var(--color-text)" }}
+                    >
+                      {product.name}
+                    </h3>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <p
+                        className="text-base font-bold tracking-tight"
+                        style={{ color: "var(--color-accent)" }}
+                      >
+                        <span
+                          className="text-xs font-medium mr-0.5"
+                          style={{ color: "var(--color-muted)" }}
+                        >
+                          ৳
+                        </span>
+                        {product.price}
+                      </p>
+                      {hasDiscount && (
+                        <span
+                          className="text-xs line-through"
+                          style={{ color: "var(--color-muted)" }}
+                        >
+                          ৳{product.compare_at_price}
+                        </span>
+                      )}
+                    </div>
+                    <ArrowRight
+                      className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
+                      style={{ color: "var(--color-accent)" }}
+                    />
                   </div>
                 </div>
               </Link>

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { createClient } from "@/utils/supabase/server"
 import { notFound } from "next/navigation"
 import StorefrontRenderer from "@/theme/StorefrontRenderer"
+import { ArrowLeft, Store } from "lucide-react"
 
 export default async function ShopStorefront({ params }) {
   const { slug } = await params
@@ -27,12 +28,19 @@ export default async function ShopStorefront({ params }) {
 
   return (
     <>
-      <Link
-        href="/"
-        className="block bg-[#FBF6EC] border-b border-[#E3D2B4] px-6 py-2 text-xs text-[#8A7C63] hover:text-[#241F1C] font-medium"
-      >
-        ← BazarHQ
-      </Link>
+      <div className="bg-[#241F1C] text-[#E3D2B4] px-4 sm:px-6 py-2 flex items-center justify-between text-xs">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 hover:text-white font-medium transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to BazarHQ Marketplace</span>
+        </Link>
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#B8AA90]">
+          <Store className="w-3 h-3 text-[#A6472F]" />
+          Verified Storefront
+        </span>
+      </div>
 
       <StorefrontRenderer
         shop={shop}

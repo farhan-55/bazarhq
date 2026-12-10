@@ -1,20 +1,19 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Fraunces, Inter } from 'next/font/google'
 import { createClient } from '@/utils/supabase/client'
-
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  style: ['normal', 'italic'],
-})
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-})
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Store,
+} from 'lucide-react'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -61,135 +60,209 @@ export default function Login() {
   }
 
   return (
-    <div
-      className={`${inter.className} min-h-screen flex items-center justify-center px-4`}
-      style={{
-        background:
-          'radial-gradient(circle at 20% 10%, #F7EFE0 0%, #F0E4D0 55%, #EADFC7 100%)',
-      }}
-    >
-      <div className="w-full max-w-sm">
-        <div
-          className="h-4 rounded-t-2xl"
-          style={{
-            background:
-              'repeating-linear-gradient(45deg, #A6472F, #A6472F 12px, #F0E4D0 12px, #F0E4D0 24px)',
-          }}
-        />
+    <div className="min-h-screen bg-[#F7EFE0] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Brand Panel (Desktop) */}
+      <div
+        className="hidden lg:flex lg:col-span-5 flex-col justify-between p-12 text-[#FBF6EC] relative overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(155deg, #241F1C 0%, #3E2720 55%, #7C331F 100%)',
+        }}
+      >
+        <div className="relative z-10">
+          <Link href="/" className="inline-flex items-center gap-2.5 group">
+            <span className="w-9 h-9 rounded-xl bg-[#A6472F] text-[#FBF6EC] flex items-center justify-center shadow-md">
+              <Store className="w-4 h-4" />
+            </span>
+            <span className="font-display text-xl font-semibold tracking-tight">
+              BazarHQ
+            </span>
+          </Link>
+        </div>
 
-        <div className="bg-[#FBF6EC] rounded-b-2xl shadow-xl px-8 pt-7 pb-8 border border-[#E3D2B4] border-t-0">
-          <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium mb-3">
-            BazarHQ - Merchant
+        <div className="relative z-10 space-y-6 max-w-md">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#E3D2B4]/80 font-semibold">
+            Merchant Workspace
+          </p>
+          <h2 className="font-display text-4xl leading-tight font-semibold">
+            Run your entire online store from one calm place.
+          </h2>
+          <p className="text-sm text-[#E3D2B4]/85 leading-relaxed">
+            Manage products, track bKash &amp; COD orders, customize your storefront blocks, and monitor daily growth effortlessly.
           </p>
 
-          <h1 className={`${fraunces.className} text-[32px] leading-tight text-[#241F1C] mb-1`}>
-            Welcome back
-          </h1>
-          <p className="text-sm text-[#6B6055] mb-7">
-            Log in to manage your shop.
-          </p>
-
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div>
-              <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                placeholder="you@example.com"
-                className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 text-[#241F1C] placeholder:text-[#B8AA90] transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-2 pr-12 text-[#241F1C] placeholder:text-[#B8AA90] transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-[#8A7C63] hover:text-[#A6472F] text-xs font-medium"
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
+          <div className="space-y-3 pt-2">
+            {[
+              'Instant storefront updates with Theme Studio',
+              'Real-time order notifications & printable invoices',
+              'Built-in bKash, Nagad, Rocket & SSLCommerz support',
+            ].map((item) => (
+              <div key={item} className="flex items-center gap-2.5 text-sm text-[#F7EFE0]/90">
+                <CheckCircle2 className="w-4 h-4 text-[#E5B88B] shrink-0" />
+                <span>{item}</span>
               </div>
-            </div>
-
-            {error && (
-              <p className="text-sm text-[#A6472F] bg-[#A6472F]/10 px-3 py-2 rounded-lg">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] font-medium tracking-wide py-2.5 rounded-lg transition-colors"
-            >
-              {loading ? 'Logging in...' : 'Log in'}
-            </button>
-          </form>
-
-          <div className="mt-3">
-            {!showReset ? (
-              <button
-                type="button"
-                onClick={() => setShowReset(true)}
-                className="text-xs text-[#8A7C63] hover:text-[#A6472F]"
-              >
-                Forgot password?
-              </button>
-            ) : resetSent ? (
-              <p className="text-xs text-[#5B5347] bg-[#E3D2B4]/40 px-3 py-2 rounded-lg">
-                If an account exists for that email, a reset link has been sent.
-              </p>
-            ) : (
-              <form onSubmit={handleResetPassword} className="mt-2 space-y-2">
-                <input
-                  type="email"
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  required
-                  placeholder="Enter your email"
-                  className="w-full bg-transparent border-b-2 border-[#DDCBAE] focus:border-[#A6472F] outline-none py-1.5 text-sm text-[#241F1C] placeholder:text-[#B8AA90]"
-                />
-                <div className="flex gap-3">
-                  <button
-                    type="submit"
-                    disabled={resetLoading}
-                    className="text-xs font-medium text-[#A6472F] hover:underline disabled:opacity-50"
-                  >
-                    {resetLoading ? 'Sending...' : 'Send reset link'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowReset(false)}
-                    className="text-xs text-[#8A7C63] hover:text-[#A6472F]"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
+            ))}
           </div>
+        </div>
 
-          <p className="text-xs text-[#8A7C63] text-center mt-6">
-            Don&apos;t have a shop yet?{' '}
-            <a href="/signup" className="text-[#A6472F] font-medium hover:underline">
-              Sign up
-            </a>
-          </p>
+        <p className="relative z-10 text-xs text-[#E3D2B4]/60">
+          BazarHQ · Crafted for modern Bangladeshi commerce
+        </p>
+      </div>
+
+      {/* Right Auth Form */}
+      <div className="lg:col-span-7 flex flex-col justify-center items-center px-4 sm:px-8 py-10 relative">
+        <div className="w-full max-w-md mb-6 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6055] hover:text-[#A6472F] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to home
+          </Link>
+          <span className="lg:hidden font-display text-base font-semibold text-[#241F1C]">
+            BazarHQ
+          </span>
+        </div>
+
+        <div className="w-full max-w-md animate-fade-up">
+          <div className="bg-[#FFFDF8] rounded-3xl shadow-xl border border-[#E3D2B4] overflow-hidden">
+            <div className="h-1.5 bg-gradient-to-r from-[#A6472F] via-[#C96B4B] to-[#E3D2B4]" />
+
+            <div className="px-7 sm:px-9 pt-8 pb-9">
+              <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold mb-2">
+                Merchant Sign In
+              </p>
+
+              <h1 className="font-display text-3xl leading-tight text-[#241F1C] mb-1.5">
+                Welcome back
+              </h1>
+              <p className="text-sm text-[#6B6055] mb-7">
+                Log in to manage your shop, products, and orders.
+              </p>
+
+              <form onSubmit={handleLogin} className="space-y-5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#5B5347] mb-1.5">
+                    Email address
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#8A7C63] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      placeholder="you@example.com"
+                      className="w-full bg-[#FBF6EC] border border-[#DDCBAE] focus:border-[#A6472F] focus:ring-2 focus:ring-[#A6472F]/15 outline-none rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#241F1C] placeholder:text-[#B8AA90] transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-[#5B5347]">
+                      Password
+                    </label>
+                    {!showReset && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReset(true)}
+                        className="text-xs font-medium text-[#8A7C63] hover:text-[#A6472F] transition-colors"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#8A7C63] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      placeholder="Enter your password"
+                      className="w-full bg-[#FBF6EC] border border-[#DDCBAE] focus:border-[#A6472F] focus:ring-2 focus:ring-[#A6472F]/15 outline-none rounded-xl pl-10 pr-11 py-2.5 text-sm text-[#241F1C] placeholder:text-[#B8AA90] transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A7C63] hover:text-[#A6472F] p-1"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <p className="text-sm text-[#A6472F] bg-[#A6472F]/10 border border-[#A6472F]/20 px-3.5 py-2.5 rounded-xl">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full inline-flex items-center justify-center gap-2 bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] font-semibold text-sm py-3 rounded-xl shadow-sm hover:shadow transition-all cursor-pointer"
+                >
+                  <span>{loading ? 'Logging in...' : 'Log in'}</span>
+                  {!loading && <ArrowRight className="w-4 h-4" />}
+                </button>
+              </form>
+
+              {showReset && (
+                <div className="mt-5 pt-5 border-t border-[#E3D2B4]">
+                  {resetSent ? (
+                    <p className="text-xs text-[#4B6350] bg-[#4B6350]/10 border border-[#4B6350]/20 px-3.5 py-2.5 rounded-xl">
+                      If an account exists for that email, a reset link has been sent.
+                    </p>
+                  ) : (
+                    <form onSubmit={handleResetPassword} className="space-y-3">
+                      <p className="text-xs font-semibold text-[#5B5347]">
+                        Reset your password
+                      </p>
+                      <input
+                        type="email"
+                        value={resetEmail}
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        required
+                        placeholder="Enter your account email"
+                        className="w-full bg-[#FBF6EC] border border-[#DDCBAE] focus:border-[#A6472F] outline-none rounded-xl px-3.5 py-2 text-sm text-[#241F1C] placeholder:text-[#B8AA90]"
+                      />
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="submit"
+                          disabled={resetLoading}
+                          className="text-xs font-semibold bg-[#2B2420] text-[#FBF6EC] px-3.5 py-1.5 rounded-lg hover:bg-[#3A332C] disabled:opacity-50"
+                        >
+                          {resetLoading ? 'Sending...' : 'Send reset link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowReset(false)}
+                          className="text-xs text-[#8A7C63] hover:text-[#241F1C]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              <p className="text-xs text-[#8A7C63] text-center mt-7">
+                Don&apos;t have a shop yet?{' '}
+                <Link href="/signup" className="text-[#A6472F] font-semibold hover:underline">
+                  Create one for free
+                </Link>
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
