@@ -13,11 +13,11 @@ export default function CategoryStrip({ products }) {
       className="border-b"
       style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-bg)" }}
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex gap-2 flex-wrap">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex gap-2 overflow-x-auto">
         <button
           type="button"
           onClick={() => setSelectedCategory(null)}
-          className="text-xs font-semibold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-sm transition-colors cursor-pointer"
+          className="btn-tactile text-xs font-semibold uppercase tracking-wide px-4 py-2 rounded-full shadow-2xs shrink-0 cursor-pointer"
           style={
             selectedCategory === null
               ? {
@@ -41,7 +41,7 @@ export default function CategoryStrip({ products }) {
               type="button"
               key={cat}
               onClick={() => setSelectedCategory(active ? null : cat)}
-              className="text-xs font-semibold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-sm transition-colors cursor-pointer"
+              className="btn-tactile text-xs font-semibold uppercase tracking-wide px-4 py-2 rounded-full shadow-2xs shrink-0 cursor-pointer"
               style={
                 active
                   ? {

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { getCartItemKey } from '@/utils/products'
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 
 export default function Cart() {
   const { slug } = useParams()
@@ -76,26 +77,38 @@ export default function Cart() {
       <div style={{ backgroundColor: accent }} className="h-1.5 w-full" />
 
       <div
-        style={{ backgroundColor: `color-mix(in srgb, ${accent} 18%, #FBF6EC)` }}
-        className="border-b border-[#E3D2B4] px-6 py-4 flex items-center gap-4"
+        style={{ backgroundColor: `color-mix(in srgb, ${accent} 14%, #FFFDF9)` }}
+        className="border-b border-[#E4D3B6] px-4 sm:px-6 py-4 flex items-center justify-between gap-4 backdrop-blur-md"
       >
-        <Link href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
-          Continue shopping
+        <Link
+          href={`/shop/${slug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5B5347] hover:text-[var(--accent)] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Continue shopping</span>
         </Link>
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#8A7C63]">
+          Shopping Cart
+        </span>
       </div>
 
-      <div className="max-w-2xl mx-auto px-6 py-10">
-        <h1 className="text-2xl font-semibold text-[#241F1C] mb-6">Your cart</h1>
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <h1 className="font-display text-3xl font-semibold text-[#241F1C] mb-6">Your cart</h1>
 
         {cart.length === 0 ? (
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-8 py-12 text-center">
-            <p className="text-[#6B6055] mb-4">Your cart is empty.</p>
+          <div className="bg-[#FFFDF9] rounded-3xl border border-[#E4D3B6] shadow-warm-sm px-8 py-14 text-center">
+            <ShoppingBag className="w-8 h-8 text-[#B8AA90] mx-auto mb-3" />
+            <p className="text-[#241F1C] font-medium mb-2">Your cart is empty.</p>
+            <p className="text-xs text-[#8A7C63] mb-5">
+              Discover items in this shop and add them to your cart.
+            </p>
             <Link
               href={`/shop/${slug}`}
-              className="font-medium hover:underline"
-              style={{ color: accent }}
+              className="btn-tactile inline-flex items-center gap-1.5 text-sm font-semibold text-white px-5 py-2.5 rounded-xl shadow-warm-sm"
+              style={{ backgroundColor: accent }}
             >
-              Browse products
+              <span>Browse products</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         ) : (
@@ -106,71 +119,79 @@ export default function Cart() {
                 return (
                   <div
                     key={itemKey}
-                    className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-4 flex items-center gap-4"
+                    className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-4 flex items-center gap-4"
                   >
                     {item.image_url ? (
                       <img
                         src={item.image_url}
                         alt={item.name}
-                        className="w-16 h-16 object-cover rounded-lg"
+                        className="w-16 h-16 object-cover rounded-xl border border-[#E4D3B6]"
                       />
                     ) : (
-                      <div className="w-16 h-16 bg-[#E3D2B4] rounded-lg flex items-center justify-center text-xs text-[#8A7C63]">
+                      <div className="w-16 h-16 bg-[#E4D3B6]/60 rounded-xl flex items-center justify-center text-xs text-[#8A7C63]">
                         No image
                       </div>
                     )}
 
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-[#241F1C] truncate">{item.name}</h3>
+                      <h3 className="font-semibold text-[#241F1C] truncate">{item.name}</h3>
                       {item.selected_variant && (
-                        <p className="text-xs text-[#8A7C63]">{item.selected_variant}</p>
+                        <p className="text-xs text-[#8A7C63] mt-0.5">{item.selected_variant}</p>
                       )}
-                      <p className="text-sm font-medium" style={{ color: accent }}>
-                        Tk {item.price}
+                      <p className="text-sm font-bold mt-1" style={{ color: accent }}>
+                        ৳{item.price}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 bg-[#FBF6EC] border border-[#E4D3B6] rounded-xl p-1">
                       <button
+                        type="button"
                         onClick={() => updateQuantity(itemKey, item.quantity - 1)}
-                        className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
+                        aria-label="Decrease quantity"
+                        className="w-7 h-7 rounded-lg text-[#5B5347] hover:bg-[#E4D3B6]/60 flex items-center justify-center cursor-pointer transition-colors"
                       >
-                        -
+                        <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="w-6 text-center text-[#241F1C]">{item.quantity}</span>
+                      <span className="w-6 text-center text-sm font-semibold text-[#241F1C]">
+                        {item.quantity}
+                      </span>
                       <button
+                        type="button"
                         onClick={() => updateQuantity(itemKey, item.quantity + 1)}
-                        className="w-7 h-7 rounded-full bg-[#E3D2B4] text-[#5B5347] hover:bg-[#DDCBAE]"
+                        aria-label="Increase quantity"
+                        className="w-7 h-7 rounded-lg text-[#5B5347] hover:bg-[#E4D3B6]/60 flex items-center justify-center cursor-pointer transition-colors"
                       >
-                        +
+                        <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => removeItem(itemKey)}
-                      className="text-sm hover:underline"
-                      style={{ color: accent }}
+                      aria-label="Remove item"
+                      className="p-2 rounded-xl text-[#8A7C63] hover:text-[#A6472F] hover:bg-[#A6472F]/10 transition-colors cursor-pointer"
                     >
-                      Remove
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 )
               })}
             </div>
 
-            <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 flex items-center justify-between mb-4">
-              <span className="font-medium text-[#241F1C]">Total</span>
-              <span className="text-xl font-semibold" style={{ color: accent }}>
-                Tk {total.toFixed(2)}
+            <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 flex items-center justify-between mb-5">
+              <span className="font-medium text-[#5B5347]">Order Total</span>
+              <span className="text-2xl font-bold" style={{ color: accent }}>
+                ৳{total.toFixed(2)}
               </span>
             </div>
 
             <Link
               href={`/shop/${slug}/checkout`}
               style={{ backgroundColor: accent }}
-              className="block text-center w-full text-[#FBF6EC] font-medium py-3 rounded-lg transition-opacity hover:opacity-90"
+              className="btn-tactile flex items-center justify-center gap-2 w-full text-[#FFFDF9] font-semibold py-3.5 rounded-xl shadow-warm-md"
             >
-              Proceed to checkout
+              <span>Proceed to checkout</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </>
         )}

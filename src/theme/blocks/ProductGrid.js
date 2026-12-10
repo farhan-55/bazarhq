@@ -1,8 +1,8 @@
 'use client'
 
-import Link from "next/link"
 import { useStorefront } from "../StorefrontContext"
 import { getDiscountInfo, isLowStock } from "@/utils/products"
+import SpotlightCard from "@/components/ui/SpotlightCard"
 import { ArrowRight, PackageOpen } from "lucide-react"
 
 export default function ProductGrid({ products, slug, props }) {
@@ -30,7 +30,7 @@ export default function ProductGrid({ products, slug, props }) {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {!products || products.length === 0 ? (
         <div
-          className="rounded-3xl border px-8 py-14 text-center shadow-xs"
+          className="rounded-3xl border px-8 py-14 text-center shadow-warm-sm"
           style={{
             backgroundColor: "var(--color-surface)",
             borderColor: "var(--color-border)",
@@ -49,7 +49,7 @@ export default function ProductGrid({ products, slug, props }) {
         </div>
       ) : filteredProducts.length === 0 ? (
         <div
-          className="rounded-3xl border px-8 py-14 text-center shadow-xs"
+          className="rounded-3xl border px-8 py-14 text-center shadow-warm-sm"
           style={{
             backgroundColor: "var(--color-surface)",
             borderColor: "var(--color-border)",
@@ -79,100 +79,103 @@ export default function ProductGrid({ products, slug, props }) {
             const lowStock = isLowStock(product) && product.stock_quantity > 0
 
             return (
-              <Link
+              <SpotlightCard
                 key={product.id}
                 href={`/shop/${slug}/product/${product.id}`}
-                className="group rounded-2xl overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
+                spotlightColor="color-mix(in srgb, var(--color-accent) 18%, transparent)"
+                className="card-interactive group rounded-2xl shadow-warm-sm hover:shadow-warm-lg block"
                 style={{
                   backgroundColor: "var(--color-surface)",
                   border: "1px solid var(--color-border)",
                 }}
               >
-                <div className="aspect-[4/5] overflow-hidden relative">
-                  {product.image_url ? (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-full flex items-center justify-center text-sm"
-                      style={{
-                        backgroundColor: "var(--color-border)",
-                        color: "var(--color-muted)",
-                      }}
-                    >
-                      No image
-                    </div>
-                  )}
-                  {lowStock && (
-                    <span
-                      className="absolute top-3 left-3 text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full shadow-sm"
-                      style={{
-                        backgroundColor: "var(--color-bg)",
-                        color: "var(--color-accent)",
-                      }}
-                    >
-                      Low stock
-                    </span>
-                  )}
-                  {hasDiscount && (
-                    <span
-                      className="absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm text-white"
-                      style={{ backgroundColor: "var(--color-accent)" }}
-                    >
-                      -{discountPercent}%
-                    </span>
-                  )}
-                </div>
-                <div className="px-4 py-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    {product.category && (
-                      <p
-                        className="text-[10px] font-semibold uppercase tracking-wider mb-1"
-                        style={{ color: "var(--color-muted)" }}
+                <div className="flex flex-col h-full">
+                  <div className="aspect-[4/5] overflow-hidden relative">
+                    {product.image_url ? (
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full flex items-center justify-center text-sm"
+                        style={{
+                          backgroundColor: "var(--color-border)",
+                          color: "var(--color-muted)",
+                        }}
                       >
-                        {product.category}
-                      </p>
+                        No image
+                      </div>
                     )}
-                    <h3
-                      className="font-semibold text-sm leading-snug mb-2 line-clamp-1"
-                      style={{ color: "var(--color-text)" }}
-                    >
-                      {product.name}
-                    </h3>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <p
-                        className="text-base font-bold tracking-tight"
-                        style={{ color: "var(--color-accent)" }}
+                    {lowStock && (
+                      <span
+                        className="absolute top-3 left-3 text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full shadow-sm"
+                        style={{
+                          backgroundColor: "var(--color-bg)",
+                          color: "var(--color-accent)",
+                        }}
                       >
-                        <span
-                          className="text-xs font-medium mr-0.5"
+                        Low stock
+                      </span>
+                    )}
+                    {hasDiscount && (
+                      <span
+                        className="absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm text-white"
+                        style={{ backgroundColor: "var(--color-accent)" }}
+                      >
+                        -{discountPercent}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="px-4 py-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      {product.category && (
+                        <p
+                          className="text-[10px] font-semibold uppercase tracking-wider mb-1"
                           style={{ color: "var(--color-muted)" }}
                         >
-                          ৳
-                        </span>
-                        {product.price}
-                      </p>
-                      {hasDiscount && (
-                        <span
-                          className="text-xs line-through"
-                          style={{ color: "var(--color-muted)" }}
-                        >
-                          ৳{product.compare_at_price}
-                        </span>
+                          {product.category}
+                        </p>
                       )}
+                      <h3
+                        className="font-semibold text-sm leading-snug mb-2 line-clamp-1"
+                        style={{ color: "var(--color-text)" }}
+                      >
+                        {product.name}
+                      </h3>
                     </div>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
-                      style={{ color: "var(--color-accent)" }}
-                    />
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <p
+                          className="text-base font-bold tracking-tight"
+                          style={{ color: "var(--color-accent)" }}
+                        >
+                          <span
+                            className="text-xs font-medium mr-0.5"
+                            style={{ color: "var(--color-muted)" }}
+                          >
+                            ৳
+                          </span>
+                          {product.price}
+                        </p>
+                        {hasDiscount && (
+                          <span
+                            className="text-xs line-through"
+                            style={{ color: "var(--color-muted)" }}
+                          >
+                            ৳{product.compare_at_price}
+                          </span>
+                        )}
+                      </div>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
+                        style={{ color: "var(--color-accent)" }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </Link>
+              </SpotlightCard>
             )
           })}
         </div>

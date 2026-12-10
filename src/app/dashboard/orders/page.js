@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '@/utils/payments'
+import { Search, X } from 'lucide-react'
 
 const STATUS_COLORS = {
   pending: 'bg-[#E3D2B4] text-[#5B5347]',
@@ -36,7 +37,22 @@ export default function OrdersList() {
   const [updatingId, setUpdatingId] = useState(null)
   const [invoiceOrder, setInvoiceOrder] = useState(null)
   const [loadingInvoice, setLoadingInvoice] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const router = useRouter()
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return orders.filter((o) => {
+      const matchesStatus = statusFilter === 'all' || o.status === statusFilter
+      const matchesQuery =
+        !q ||
+        o.customer_name?.toLowerCase().includes(q) ||
+        o.customer_phone?.toLowerCase().includes(q) ||
+        o.id?.toLowerCase().includes(q)
+      return matchesStatus && matchesQuery
+    })
+  }, [orders, searchQuery, statusFilter])
 
   useEffect(() => {
     const loadOrders = async () => {
@@ -189,19 +205,76 @@ export default function OrdersList() {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {orders.map((order) => {
-              const paymentMethod = order.payment_method || 'cod'
-              const paymentStatus = order.payment_status || 'pending'
-              const payMeta =
-                PAYMENT_STATUS_META[paymentStatus] || PAYMENT_STATUS_META.pending
-              const isMfs = ['bkash', 'nagad', 'rocket'].includes(paymentMethod)
+          <>
+            {/* Interactive Orders Search & Status Filter Toolbar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { id: 'all', label: `All (${orders.length})` },
+                  { id: 'pending', label: 'Pending' },
+                  { id: 'confirmed', label: 'Confirmed' },
+                  { id: 'shipped', label: 'Shipped' },
+                  { id: 'delivered', label: 'Delivered' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                ].map((tab) => {
+                  const active = statusFilter === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#241F1C] text-[#FFFDF9] shadow-warm-sm'
+                          : 'bg-[#FFFDF9] border border-[#E4D3B6] text-[#5B5347] hover:border-[#A6472F]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
 
-              return (
-                <div
-                  key={order.id}
-                  className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs hover:shadow-md transition-shadow p-5 sm:p-6"
-                >
+              <div className="relative w-full md:w-72">
+                <Search className="w-4 h-4 text-[#8A7C63] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, phone or ID..."
+                  className="w-full bg-[#FFFDF9] border border-[#DFCCA8] focus:border-[#A6472F] focus:ring-2 focus:ring-[#A6472F]/20 outline-none rounded-xl pl-10 pr-9 py-2 text-sm text-[#241F1C] placeholder:text-[#B8AA90] transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear order search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A7C63] hover:text-[#241F1C]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <div className="bg-[#FFFDF9] rounded-3xl border border-[#E4D3B6] px-8 py-12 text-center shadow-warm-sm">
+                <p className="text-sm text-[#6B6055]">No orders match your filter.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredOrders.map((order) => {
+                  const paymentMethod = order.payment_method || 'cod'
+                  const paymentStatus = order.payment_status || 'pending'
+                  const payMeta =
+                    PAYMENT_STATUS_META[paymentStatus] || PAYMENT_STATUS_META.pending
+                  const isMfs = ['bkash', 'nagad', 'rocket'].includes(paymentMethod)
+
+                  return (
+                    <div
+                      key={order.id}
+                      className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm hover:shadow-warm-md transition-shadow p-5 sm:p-6"
+                    >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-medium text-[#241F1C]">{order.customer_name}</p>
@@ -383,7 +456,9 @@ export default function OrdersList() {
                 </div>
               )
             })}
-          </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

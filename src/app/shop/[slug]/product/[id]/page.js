@@ -9,6 +9,7 @@ import {
   getDiscountInfo,
   normalizeVariants,
 } from '@/utils/products'
+import { ArrowLeft, Check, ShoppingBag } from 'lucide-react'
 
 export default function ProductDetail() {
   const { slug, id } = useParams()
@@ -168,19 +169,28 @@ export default function ProductDetail() {
       <div style={{ backgroundColor: accent }} className="h-1.5 w-full" />
 
       <div
-        style={{ backgroundColor: `color-mix(in srgb, ${accent} 18%, #FBF6EC)` }}
-        className="border-b border-[#E3D2B4] px-6 py-4 flex items-center justify-between"
+        style={{ backgroundColor: `color-mix(in srgb, ${accent} 14%, #FFFDF9)` }}
+        className="border-b border-[#E4D3B6] px-4 sm:px-6 py-4 flex items-center justify-between backdrop-blur-md"
       >
-        <Link href={`/shop/${slug}`} className="text-sm text-[#8A7C63] hover:text-[var(--accent)]">
-          Back to shop
+        <Link
+          href={`/shop/${slug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5B5347] hover:text-[var(--accent)] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to shop</span>
         </Link>
-        <Link href={`/shop/${slug}/cart`} className="text-sm font-medium text-[var(--accent)] hover:underline">
-          View cart
+        <Link
+          href={`/shop/${slug}/cart`}
+          className="btn-tactile inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-xl text-white shadow-xs"
+          style={{ backgroundColor: accent }}
+        >
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span>View cart</span>
         </Link>
       </div>
 
-      <div className="max-w-3xl mx-auto px-6 py-10">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="bg-[#FFFDF9] rounded-3xl border border-[#E4D3B6] shadow-warm-md p-5 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
           <div>
             {activeImage ? (
               <img
@@ -320,10 +330,11 @@ export default function ProductDetail() {
             <button
               onClick={handleAddToCart}
               disabled={buttonDisabled}
-              style={{ backgroundColor: buttonDisabled ? '#DDCBAE' : accent }}
-              className="w-full text-[#FBF6EC] font-medium py-3 rounded-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed"
+              style={{ backgroundColor: buttonDisabled ? '#DFCCA8' : accent }}
+              className="btn-tactile w-full inline-flex items-center justify-center gap-2 text-[#FFFDF9] font-semibold py-3.5 rounded-xl shadow-warm-sm disabled:cursor-not-allowed cursor-pointer"
             >
-              {buttonLabel}
+              {added ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+              <span>{buttonLabel}</span>
             </button>
           </div>
         </div>

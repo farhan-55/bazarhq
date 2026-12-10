@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import SpotlightCard from '@/components/ui/SpotlightCard'
 import {
   ArrowRight,
   BarChart3,
@@ -480,28 +481,30 @@ export default function Overview() {
             {QUICK_ACTIONS.map((item) => {
               const Icon = item.icon
               return (
-                <Link
+                <SpotlightCard
                   key={item.href}
                   href={item.href}
-                  className="group bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] p-5 hover:border-[#A6472F] hover:shadow-lg transition-all flex flex-col justify-between gap-4"
+                  className="card-interactive group bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] hover:border-[#A6472F] shadow-warm-sm hover:shadow-warm-md p-5 block"
                 >
-                  <div>
-                    <div className="flex items-center justify-between mb-3.5">
-                      <span
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center ${item.tint}`}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </span>
-                      <ArrowRight className="w-4 h-4 text-[#B8AA90] group-hover:text-[#A6472F] group-hover:translate-x-0.5 transition-all" />
+                  <div className="flex flex-col justify-between gap-4 h-full">
+                    <div>
+                      <div className="flex items-center justify-between mb-3.5">
+                        <span
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center ${item.tint}`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <ArrowRight className="w-4 h-4 text-[#B8AA90] group-hover:text-[#A6472F] group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                      <h3 className="text-base font-semibold text-[#241F1C] mb-1">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-[#6B6055] leading-relaxed">
+                        {item.desc}
+                      </p>
                     </div>
-                    <h3 className="text-base font-semibold text-[#241F1C] mb-1">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs text-[#6B6055] leading-relaxed">
-                      {item.desc}
-                    </p>
                   </div>
-                </Link>
+                </SpotlightCard>
               )
             })}
           </div>

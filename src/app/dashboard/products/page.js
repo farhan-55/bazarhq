@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { getDiscountInfo, isLowStock } from '@/utils/products'
 import { downloadCsv, toCsvString, validateImportedProductsCsv } from '@/utils/csv'
+import SpotlightCard from '@/components/ui/SpotlightCard'
+import { Search, X } from 'lucide-react'
 
 const STATUS_BADGE = {
   active: 'bg-green-100 text-green-700',
@@ -26,8 +28,28 @@ export default function ProductsList() {
 
   const [importPreview, setImportPreview] = useState(null)
   const [importing, setImporting] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const csvInputRef = useRef(null)
   const router = useRouter()
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return products.filter((p) => {
+      const pStatus = p.status === 'inactive' ? 'draft' : p.status || 'active'
+      const matchesStatus =
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'low_stock'
+          ? isLowStock(p)
+          : pStatus === statusFilter
+      const matchesQuery =
+        !q ||
+        p.name?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q)
+      return matchesStatus && matchesQuery
+    })
+  }, [products, searchQuery, statusFilter])
 
   useEffect(() => {
     const loadProducts = async () => {
@@ -323,30 +345,90 @@ export default function ProductsList() {
         )}
 
         {loading ? (
-          <p className="text-[#8A7C63]">Loading…</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-72 bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6]" />
+            ))}
+          </div>
         ) : products.length === 0 ? (
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] px-8 py-12 text-center">
+          <div className="bg-[#FFFDF9] rounded-3xl border border-[#E4D3B6] px-8 py-14 text-center shadow-warm-sm">
             <p className="text-[#6B6055]">No products yet. Add your first one or import a CSV.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {products.map((product) => {
-              const status = product.status || 'active'
-              const isConfirming = confirmDeleteId === product.id
-              const lowStock = isLowStock(product)
-              const { hasDiscount, discountPercent } = getDiscountInfo(
-                product.price,
-                product.compare_at_price
-              )
-              const variantCount = Array.isArray(product.variants)
-                ? product.variants.length
-                : 0
+          <>
+            {/* Interactive Search & Filter Toolbar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { id: 'all', label: `All (${products.length})` },
+                  { id: 'active', label: 'Active' },
+                  { id: 'draft', label: 'Draft' },
+                  { id: 'archived', label: 'Archived' },
+                  { id: 'low_stock', label: 'Low Stock' },
+                ].map((tab) => {
+                  const active = statusFilter === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#241F1C] text-[#FFFDF9] shadow-warm-sm'
+                          : 'bg-[#FFFDF9] border border-[#E4D3B6] text-[#5B5347] hover:border-[#A6472F]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
 
-              return (
-                <div
-                  key={product.id}
-                  className="group bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs hover:shadow-lg hover:border-[#A6472F]/40 transition-all overflow-hidden flex flex-col"
-                >
+              <div className="relative w-full md:w-72">
+                <Search className="w-4 h-4 text-[#8A7C63] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products..."
+                  className="w-full bg-[#FFFDF9] border border-[#DFCCA8] focus:border-[#A6472F] focus:ring-2 focus:ring-[#A6472F]/20 outline-none rounded-xl pl-10 pr-9 py-2 text-sm text-[#241F1C] placeholder:text-[#B8AA90] transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear product search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A7C63] hover:text-[#241F1C]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredProducts.length === 0 ? (
+              <div className="bg-[#FFFDF9] rounded-3xl border border-[#E4D3B6] px-8 py-12 text-center shadow-warm-sm">
+                <p className="text-[#6B6055] text-sm">No products match your filter.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredProducts.map((product) => {
+                  const status = product.status || 'active'
+                  const isConfirming = confirmDeleteId === product.id
+                  const lowStock = isLowStock(product)
+                  const { hasDiscount, discountPercent } = getDiscountInfo(
+                    product.price,
+                    product.compare_at_price
+                  )
+                  const variantCount = Array.isArray(product.variants)
+                    ? product.variants.length
+                    : 0
+
+                  return (
+                    <SpotlightCard
+                      key={product.id}
+                      className="card-interactive group bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm hover:shadow-warm-md hover:border-[#A6472F]/50 flex flex-col"
+                    >
                   <div className="relative">
                     {product.image_url ? (
                       <img
@@ -455,10 +537,12 @@ export default function ProductsList() {
                       )}
                     </div>
                   </div>
-                </div>
+                </SpotlightCard>
               )
             })}
-          </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

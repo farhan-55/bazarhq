@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useStorefront } from "../StorefrontContext"
 import { Search, ShoppingBag, Truck, X } from "lucide-react"
@@ -8,12 +9,24 @@ export default function Navbar({ shop, slug, props }) {
   const logoUrl = props?.logoUrl
   const showSearch = props?.showSearch !== false
   const { searchQuery, setSearchQuery, cartCount } = useStorefront()
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
 
   return (
     <header
-      className="sticky top-0 z-30 border-b px-4 sm:px-6 py-3.5 backdrop-blur-md shadow-xs"
+      className={`sticky top-0 z-30 border-b px-4 sm:px-6 transition-all duration-200 backdrop-blur-md ${
+        scrolled ? "py-2.5 shadow-warm-md" : "py-3.5 shadow-xs"
+      }`}
       style={{
-        backgroundColor: "color-mix(in srgb, var(--color-surface) 90%, transparent)",
+        backgroundColor: scrolled
+          ? "color-mix(in srgb, var(--color-surface) 94%, transparent)"
+          : "color-mix(in srgb, var(--color-surface) 88%, transparent)",
         borderColor: "var(--color-border)",
       }}
     >
@@ -23,12 +36,12 @@ export default function Navbar({ shop, slug, props }) {
             <img
               src={logoUrl}
               alt={shop.name}
-              className="h-9 w-9 rounded-xl object-cover shadow-xs border"
+              className="h-9 w-9 rounded-xl object-cover shadow-xs border transition-transform group-hover:scale-105"
               style={{ borderColor: "var(--color-border)" }}
             />
           ) : (
             <span
-              className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-semibold text-sm shadow-xs"
+              className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-semibold text-sm shadow-xs transition-transform group-hover:scale-105"
               style={{ backgroundColor: "var(--color-accent)" }}
             >
               {(shop.name || "S").charAt(0).toUpperCase()}
@@ -45,7 +58,7 @@ export default function Navbar({ shop, slug, props }) {
         <div className="ml-auto sm:order-3 flex items-center gap-2.5 sm:gap-3 shrink-0">
           <Link
             href={`/shop/${slug}/track`}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border transition-opacity hover:opacity-80"
+            className="btn-tactile inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border"
             style={{
               color: "var(--color-text)",
               borderColor: "var(--color-border)",
@@ -59,7 +72,7 @@ export default function Navbar({ shop, slug, props }) {
 
           <Link
             href={`/shop/${slug}/cart`}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl text-white shadow-xs transition-opacity hover:opacity-90 relative"
+            className="btn-tactile inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl text-white shadow-warm-sm relative"
             style={{ backgroundColor: "var(--color-accent)" }}
           >
             <ShoppingBag className="w-4 h-4" />
