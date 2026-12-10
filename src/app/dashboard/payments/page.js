@@ -198,28 +198,21 @@ export default function PaymentsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] px-4 sm:px-6 py-8 sm:py-10">
-      <div className="max-w-2xl mx-auto">
-        <Link
-          href="/dashboard"
-          className="inline-block text-sm text-[#8A7C63] hover:text-[#A6472F] mb-4"
-        >
-          Back to dashboard
-        </Link>
-
-        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
-          BazarHQ - Payments
+    <div className="px-4 sm:px-6 py-8 sm:py-10">
+      <div className="max-w-3xl mx-auto">
+        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
+          Checkout Configuration
         </p>
-        <h1 className="text-[26px] font-semibold text-[#241F1C] mb-1">
+        <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1 mb-1">
           Payment methods
         </h1>
-        <p className="text-sm text-[#6B6055] mb-6">
+        <p className="text-sm text-[#6B6055] mb-7">
           Choose which payment options customers can use at checkout. At least one method must stay active.
         </p>
 
         <form onSubmit={handleSave} className="space-y-4">
           {/* Cash on Delivery */}
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-semibold text-[#241F1C]">Cash on Delivery (COD)</h2>
@@ -277,7 +270,7 @@ export default function PaymentsPage() {
             return (
               <div
                 key={mfs.key}
-                className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5"
+                className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5">
@@ -385,24 +378,24 @@ export default function PaymentsPage() {
           })}
 
           {/* SSLCommerz */}
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-semibold text-[#241F1C]">SSLCommerz</h2>
                   <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
-                    {config.sslcommerz.sandbox !== false ? 'Sandbox' : 'Live'}
+                    {config.sslcommerz.sandbox !== false ? 'Express' : 'Live'}
                   </span>
                 </div>
                 <p className="text-xs text-[#6B6055] mt-0.5">
-                  Card, net banking & mobile gateway (Demo/Sandbox supported).
+                  Card, net banking &amp; mobile wallet gateway.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => toggleMethod('sslcommerz')}
                 aria-pressed={config.sslcommerz.enabled}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   config.sslcommerz.enabled
                     ? 'bg-green-100 text-green-700 border border-green-300'
                     : 'bg-[#E3D2B4] text-[#5B5347]'
@@ -425,12 +418,12 @@ export default function PaymentsPage() {
                       }))
                     }
                   />
-                  Enable Demo / Sandbox mode
+                  Use BazarHQ Managed Gateway Mode
                 </label>
 
                 <div>
                   <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                    Store ID (optional in Sandbox)
+                    Merchant Store ID (optional in Managed Mode)
                   </label>
                   {editingSecret.ssl_store_id || !config.sslcommerz.store_id ? (
                     <div className="flex items-center gap-2">
@@ -483,7 +476,7 @@ export default function PaymentsPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                    Store Password (optional in Sandbox)
+                    Store Password (optional in Managed Mode)
                   </label>
                   {editingSecret.ssl_store_passwd || !config.sslcommerz.store_passwd ? (
                     <div className="flex items-center gap-2">
@@ -551,7 +544,7 @@ export default function PaymentsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full sm:w-auto bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] font-medium px-6 py-2.5 rounded-lg transition-colors"
+            className="btn-tactile w-full sm:w-auto bg-[#A6472F] hover:bg-[#84331F] disabled:opacity-50 text-[#FFFDF9] text-sm font-semibold px-6 py-3 rounded-xl shadow-warm-sm cursor-pointer"
           >
             {saving ? 'Saving...' : 'Save payment settings'}
           </button>

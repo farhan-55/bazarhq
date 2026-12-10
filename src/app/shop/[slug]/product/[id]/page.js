@@ -9,6 +9,9 @@ import {
   getDiscountInfo,
   normalizeVariants,
 } from '@/utils/products'
+import { resolveProductGallery, resolveProductImage } from '@/utils/media'
+import { formatCurrency } from '@/utils/format'
+import ProductImageFallback from '@/components/ui/ProductImageFallback'
 import { ArrowLeft, Check, ShoppingBag } from 'lucide-react'
 
 export default function ProductDetail() {
@@ -51,12 +54,7 @@ export default function ProductDetail() {
       }
 
       setProduct(data)
-      const images =
-        data.image_urls && data.image_urls.length > 0
-          ? data.image_urls
-          : data.image_url
-          ? [data.image_url]
-          : []
+      const images = resolveProductGallery(data)
       setActiveImage(images[0] || null)
       setLoading(false)
     }
@@ -131,7 +129,7 @@ export default function ProductDetail() {
         name: product.name,
         price: effectivePrice,
         selected_variant: selectedVariantLabel,
-        image_url: product.image_url,
+        image_url: resolveProductImage(product),
         quantity,
       })
     }
@@ -142,12 +140,7 @@ export default function ProductDetail() {
     setTimeout(() => setAdded(false), 2000)
   }
 
-  const images =
-    product.image_urls && product.image_urls.length > 0
-      ? product.image_urls
-      : product.image_url
-      ? [product.image_url]
-      : []
+  const images = resolveProductGallery(product)
 
   const buttonDisabled = !allVariantsSelected || outOfStock
   const buttonLabel = !allVariantsSelected
@@ -196,11 +189,11 @@ export default function ProductDetail() {
               <img
                 src={activeImage}
                 alt={product.name}
-                className="w-full aspect-square object-cover rounded-2xl border border-[#E3D2B4]"
+                className="w-full aspect-square object-cover rounded-2xl border border-[#E4D3B6]"
               />
             ) : (
-              <div className="w-full aspect-square bg-[#E3D2B4] rounded-2xl flex items-center justify-center text-[#8A7C63]">
-                No image
+              <div className="w-full aspect-square rounded-2xl overflow-hidden border border-[#E4D3B6]">
+                <ProductImageFallback category={product.category} name={product.name} />
               </div>
             )}
 
@@ -225,13 +218,13 @@ export default function ProductDetail() {
             <h1 className="text-2xl font-semibold text-[#241F1C] mb-2">{product.name}</h1>
 
             <div className="flex items-center gap-3 mb-4 flex-wrap">
-              <p className="text-2xl font-semibold" style={{ color: accent }}>
-                Tk {effectivePrice}
+              <p className="text-2xl font-bold" style={{ color: accent }}>
+                {formatCurrency(effectivePrice)}
               </p>
               {hasDiscount && (
                 <>
                   <span className="text-base text-[#8A7C63] line-through">
-                    Tk {product.compare_at_price}
+                    {formatCurrency(product.compare_at_price)}
                   </span>
                   <span
                     className="text-xs font-semibold px-2.5 py-0.5 rounded-full text-white"
@@ -287,7 +280,7 @@ export default function ProductDetail() {
                             }
                           >
                             {opt.value}
-                            {opt.price !== null && opt.price !== undefined ? ` (Tk ${opt.price})` : ''}
+                            {opt.price !== null && opt.price !== undefined ? ` (${formatCurrency(opt.price)})` : ''}
                           </button>
                         )
                       })}

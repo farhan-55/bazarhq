@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '@/utils/payments'
+import { formatCurrency } from '@/utils/format'
 import { Search, X } from 'lucide-react'
 
 const STATUS_COLORS = {
@@ -284,8 +285,8 @@ export default function OrdersList() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-lg font-semibold text-[#A6472F]">
-                        Tk {Number(order.total_amount).toFixed(2)}
+                      <p className="text-lg font-bold text-[#A6472F]">
+                        {formatCurrency(order.total_amount, { forceDecimals: true })}
                       </p>
                       <span
                         className={`inline-block text-xs px-2.5 py-0.5 rounded-full font-medium capitalize ${
@@ -446,8 +447,8 @@ export default function OrdersList() {
                             {item.selected_variant ? ` (${item.selected_variant})` : ''} ×{' '}
                             {item.quantity}
                           </span>
-                          <span className="text-[#6B6055]">
-                            Tk {(Number(item.price) * item.quantity).toFixed(2)}
+                          <span className="text-[#6B6055] font-medium">
+                            {formatCurrency(Number(item.price) * item.quantity, { forceDecimals: true })}
                           </span>
                         </div>
                       ))}
@@ -585,13 +586,13 @@ export default function OrdersList() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-700">
-                          Tk {Number(item.price).toFixed(2)}
+                          {formatCurrency(item.price, { forceDecimals: true })}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-700">
                           {item.quantity}
                         </td>
                         <td className="px-4 py-3 text-right font-medium text-gray-900">
-                          Tk {(Number(item.price) * item.quantity).toFixed(2)}
+                          {formatCurrency(Number(item.price) * item.quantity, { forceDecimals: true })}
                         </td>
                       </tr>
                     ))}
@@ -609,11 +610,11 @@ export default function OrdersList() {
                     <div className="w-full sm:w-64 space-y-1.5 text-sm">
                       <div className="flex justify-between text-gray-600">
                         <span>Subtotal</span>
-                        <span>Tk {subtotal.toFixed(2)}</span>
+                        <span>{formatCurrency(subtotal, { forceDecimals: true })}</span>
                       </div>
                       <div className="flex justify-between font-bold text-base border-t border-gray-200 pt-2">
                         <span>Total</span>
-                        <span>Tk {Number(invoiceOrder.order.total_amount).toFixed(2)}</span>
+                        <span>{formatCurrency(invoiceOrder.order.total_amount, { forceDecimals: true })}</span>
                       </div>
                     </div>
                   </div>

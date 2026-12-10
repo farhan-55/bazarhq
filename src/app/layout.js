@@ -35,7 +35,8 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plusJakarta.variable} ${hindSiliguri.variable} ${geistMono.variable} h-full antialiased scroll-smooth`}
+      data-scroll-behavior="smooth"
+      className={`${fraunces.variable} ${plusJakarta.variable} ${hindSiliguri.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F7EFE0] text-[#241F1C] selection:bg-[#A6472F]/15 selection:text-[#7C331F]">
         {children}

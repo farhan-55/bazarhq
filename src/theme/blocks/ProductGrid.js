@@ -2,7 +2,10 @@
 
 import { useStorefront } from "../StorefrontContext"
 import { getDiscountInfo, isLowStock } from "@/utils/products"
+import { resolveProductImage } from "@/utils/media"
+import { formatCurrency } from "@/utils/format"
 import SpotlightCard from "@/components/ui/SpotlightCard"
+import ProductImageFallback from "@/components/ui/ProductImageFallback"
 import { ArrowRight, PackageOpen } from "lucide-react"
 
 export default function ProductGrid({ products, slug, props }) {
@@ -77,6 +80,7 @@ export default function ProductGrid({ products, slug, props }) {
               product.compare_at_price
             )
             const lowStock = isLowStock(product) && product.stock_quantity > 0
+            const imgSrc = resolveProductImage(product)
 
             return (
               <SpotlightCard
@@ -91,22 +95,17 @@ export default function ProductGrid({ products, slug, props }) {
               >
                 <div className="flex flex-col h-full">
                   <div className="aspect-[4/5] overflow-hidden relative">
-                    {product.image_url ? (
+                    {imgSrc ? (
                       <img
-                        src={product.image_url}
+                        src={imgSrc}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
                       />
                     ) : (
-                      <div
-                        className="w-full h-full flex items-center justify-center text-sm"
-                        style={{
-                          backgroundColor: "var(--color-border)",
-                          color: "var(--color-muted)",
-                        }}
-                      >
-                        No image
-                      </div>
+                      <ProductImageFallback
+                        category={product.category}
+                        name={product.name}
+                      />
                     )}
                     {lowStock && (
                       <span
@@ -151,20 +150,14 @@ export default function ProductGrid({ products, slug, props }) {
                           className="text-base font-bold tracking-tight"
                           style={{ color: "var(--color-accent)" }}
                         >
-                          <span
-                            className="text-xs font-medium mr-0.5"
-                            style={{ color: "var(--color-muted)" }}
-                          >
-                            ৳
-                          </span>
-                          {product.price}
+                          {formatCurrency(product.price)}
                         </p>
                         {hasDiscount && (
                           <span
                             className="text-xs line-through"
                             style={{ color: "var(--color-muted)" }}
                           >
-                            ৳{product.compare_at_price}
+                            {formatCurrency(product.compare_at_price)}
                           </span>
                         )}
                       </div>

@@ -55,58 +55,58 @@ const HERO_DEMOS = [
   {
     id: 'fashion',
     label: 'Fashion',
-    shopName: 'Deshi Loom Studio',
-    slug: 'deshi-loom',
+    shopName: 'Dhaka Loom & Leather',
+    slug: 'dhaka-loom',
     badge: 'Handcrafted Collection',
-    subtitle: 'Jamdanis, handloom kurtas & artisanal leather goods delivered nationwide.',
+    subtitle: 'Handloom panjabis, stitched leather wallets & artisanal totes delivered nationwide.',
     accent: '#A6472F',
     gradient: 'linear-gradient(135deg, #1E1916 0%, #5B3124 52%, #A6472F 100%)',
-    toastTitle: 'New bKash Order · ৳3,450',
+    toastTitle: 'New bKash Order · ৳1,850',
     toastMeta: 'Dhaka · Just now',
     revenue: '৳1,42,500',
     growth: '+34%',
     products: [
-      { name: 'Terracotta Silk Saree', price: '৳3,450', tag: '-15%', bg: '#F4DFD7', shape: 'dress' },
-      { name: 'Heritage Leather Tote', price: '৳2,890', tag: 'Popular', bg: '#EFE6D5', shape: 'bag' },
-      { name: 'Nakshi Woven Shawl', price: '৳1,950', tag: 'New', bg: '#E3EBE4', shape: 'scarf' },
+      { name: 'Tangail Handloom Panjabi', price: '৳1,850', tag: 'Popular', img: '/images/products/tangail-panjabi.jpg' },
+      { name: 'Canvas & Leather Tote', price: '৳1,650', tag: '-15%', img: '/images/products/leather-tote.jpg' },
+      { name: 'Stitched Leather Wallet', price: '৳1,250', tag: 'New', img: '/images/products/leather-wallet.jpg' },
     ],
   },
   {
     id: 'electronics',
     label: 'Electronics',
-    shopName: 'Dhaka Tech Hub',
-    slug: 'dhaka-tech',
+    shopName: 'Volt & Pixel',
+    slug: 'volt-pixel',
     badge: 'Flagship Audio & Gear',
     subtitle: 'Minimalist accessories, wireless audio, and smart desk essentials.',
     accent: '#3B4C6B',
     gradient: 'linear-gradient(135deg, #151922 0%, #26334A 55%, #3B4C6B 100%)',
-    toastTitle: 'SSLCommerz Paid · ৳6,200',
+    toastTitle: 'SSLCommerz Paid · ৳4,850',
     toastMeta: 'Chattogram · 2m ago',
     revenue: '৳3,18,000',
     growth: '+48%',
     products: [
-      { name: 'Studio ANC Earbuds', price: '৳4,200', tag: 'Top Rated', bg: '#E4EAF3', shape: 'audio' },
-      { name: 'GaN 65W Fast Dock', price: '৳2,150', tag: '-10%', bg: '#EAECEF', shape: 'dock' },
-      { name: 'Mechanical Keycap Set', price: '৳1,850', tag: 'In Stock', bg: '#E2E9EE', shape: 'keys' },
+      { name: 'ANC Wireless Earbuds', price: '৳2,950', tag: 'Top Rated', img: '/images/products/anc-earbuds.jpg' },
+      { name: '65W GaN Fast Charger', price: '৳2,200', tag: '-10%', img: '/images/products/gan-charger.jpg' },
+      { name: 'Mechanical Keyboard', price: '৳4,850', tag: 'In Stock', img: '/images/products/mechanical-keyboard.jpg' },
     ],
   },
   {
     id: 'handicrafts',
     label: 'Handicrafts',
-    shopName: 'Mati & Cane Collective',
-    slug: 'mati-cane',
+    shopName: 'Matir Karigor',
+    slug: 'matir-karigor',
     badge: 'Artisan Studio',
-    subtitle: 'Terracotta ceramics, cane baskets, and natural home decor from local makers.',
+    subtitle: 'Terracotta ceramics, jute baskets, and natural home decor from local makers.',
     accent: '#9E7124',
     gradient: 'linear-gradient(135deg, #241D15 0%, #574122 55%, #9E7124 100%)',
-    toastTitle: 'Nagad Verified · ৳1,650',
+    toastTitle: 'Nagad Verified · ৳980',
     toastMeta: 'Sylhet · 5m ago',
     revenue: '৳94,800',
     growth: '+29%',
     products: [
-      { name: 'Kiln Clay Tea Set', price: '৳1,650', tag: 'Handmade', bg: '#F3EAD7', shape: 'pot' },
-      { name: 'Sylheti Cane Tray', price: '৳1,180', tag: 'Eco', bg: '#EAE4D3', shape: 'tray' },
-      { name: 'Brass Table Lamp', price: '৳2,600', tag: 'Limited', bg: '#F2E7D8', shape: 'lamp' },
+      { name: 'Terracotta Tea Set', price: '৳980', tag: 'Handmade', img: '/images/products/terracotta-teaset.jpg' },
+      { name: 'Braided Jute Basket', price: '৳640', tag: 'Eco', img: '/images/products/jute-basket.jpg' },
+      { name: 'Nakshi Cushion Cover', price: '৳750', tag: 'Limited', img: '/images/products/nakshi-cushion.jpg' },
     ],
   },
 ]
@@ -119,77 +119,27 @@ const TEMPLATE_ACCENT_SOFT = {
   food: '#F9EEEE',
 }
 
-function MiniProductArt({ shape, accent }) {
-  return (
-    <svg
-      viewBox="0 0 64 48"
-      className="w-10 h-8 opacity-85 group-hover/tile:scale-110 transition-transform duration-300"
-      fill="none"
-      aria-hidden="true"
-    >
-      {shape === 'dress' || shape === 'scarf' ? (
-        <>
-          <path
-            d="M22 10L32 15L42 10L47 20L41 23V39H23V23L17 20L22 10Z"
-            fill={accent}
-            fillOpacity="0.22"
-            stroke={accent}
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path d="M27 12L32 17L37 12" stroke={accent} strokeWidth="1.6" strokeLinecap="round" />
-        </>
-      ) : shape === 'bag' || shape === 'tray' ? (
-        <>
-          <rect
-            x="17"
-            y="18"
-            width="30"
-            height="21"
-            rx="4"
-            fill={accent}
-            fillOpacity="0.2"
-            stroke={accent}
-            strokeWidth="1.8"
-          />
-          <path
-            d="M25 18V14C25 10.686 27.686 8 31 8H33C36.314 8 39 10.686 39 14V18"
-            stroke={accent}
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </>
-      ) : shape === 'audio' || shape === 'dock' || shape === 'keys' ? (
-        <>
-          <rect
-            x="16"
-            y="13"
-            width="32"
-            height="22"
-            rx="6"
-            fill={accent}
-            fillOpacity="0.18"
-            stroke={accent}
-            strokeWidth="1.8"
-          />
-          <circle cx="26" cy="24" r="4" stroke={accent} strokeWidth="1.6" />
-          <circle cx="38" cy="24" r="4" stroke={accent} strokeWidth="1.6" />
-        </>
-      ) : (
-        <>
-          <path
-            d="M24 14H40L44 26C44 33 38.5 38 32 38C25.5 38 20 33 20 26L24 14Z"
-            fill={accent}
-            fillOpacity="0.2"
-            stroke={accent}
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path d="M26 10H38" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  )
+const TEMPLATE_MEDIA = {
+  fashion: {
+    banner: '/images/banners/fashion-banner.jpg',
+    thumbs: ['/images/products/tangail-panjabi.jpg', '/images/products/leather-tote.jpg', '/images/products/leather-wallet.jpg'],
+  },
+  electronics: {
+    banner: '/images/banners/electronics-banner.jpg',
+    thumbs: ['/images/products/anc-earbuds.jpg', '/images/products/mechanical-keyboard.jpg', '/images/products/gan-charger.jpg'],
+  },
+  grocery: {
+    banner: '/images/banners/grocery-banner.jpg',
+    thumbs: ['/images/products/chinigura-rice.jpg', '/images/products/mustard-oil.jpg', '/images/products/raw-honey.jpg'],
+  },
+  handicrafts: {
+    banner: '/images/banners/handicrafts-banner.jpg',
+    thumbs: ['/images/products/terracotta-teaset.jpg', '/images/products/jute-basket.jpg', '/images/products/nakshi-cushion.jpg'],
+  },
+  food: {
+    banner: '/images/banners/food-banner.jpg',
+    thumbs: ['/images/products/beef-tehari.jpg', '/images/products/puli-pitha.jpg', '/images/products/mango-pickle.jpg'],
+  },
 }
 
 export default function Home() {
@@ -479,13 +429,14 @@ export default function Home() {
                     {activeDemo.products.map((item) => (
                       <div
                         key={item.name}
-                        className="group/tile rounded-xl border border-[#E4D3B6] bg-[#FBF6EC] p-2.5 hover:border-[#A6472F]/60 hover:bg-[#FFFDF9] hover:-translate-y-0.5 transition-all"
+                        className="group/tile rounded-xl border border-[#E4D3B6] bg-[#FBF6EC] p-2 hover:border-[#A6472F]/60 hover:bg-[#FFFDF9] hover:-translate-y-0.5 transition-all"
                       >
-                        <div
-                          className="aspect-[4/3] rounded-lg mb-2 relative flex items-center justify-center overflow-hidden"
-                          style={{ backgroundColor: item.bg }}
-                        >
-                          <MiniProductArt shape={item.shape} accent={activeDemo.accent} />
+                        <div className="aspect-[4/3] rounded-lg mb-2 relative overflow-hidden bg-[#EFE3CF]">
+                          <img
+                            src={item.img}
+                            alt={item.name}
+                            className="w-full h-full object-cover group-hover/tile:scale-108 transition-transform duration-300"
+                          />
                           <span className="absolute bottom-1.5 left-1.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/95 text-[#241F1C] shadow-2xs">
                             {item.tag}
                           </span>
@@ -625,13 +576,14 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredTemplates.map((template) => {
             const softBg = TEMPLATE_ACCENT_SOFT[template.slug] || '#F6EDE0'
+            const media = TEMPLATE_MEDIA[template.slug]
             return (
               <SpotlightCard
                 key={template.slug}
                 spotlightColor={`${template.color}20`}
-                className="card-interactive bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] hover:border-[#A6472F]/50 shadow-warm-sm hover:shadow-warm-lg flex flex-col"
+                className="card-interactive group bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] hover:border-[#A6472F]/50 shadow-warm-sm hover:shadow-warm-lg flex flex-col"
               >
-                {/* Visual Mini Storefront Wireframe */}
+                {/* Visual Mini Storefront Preview with Real Photography */}
                 <div
                   className="p-4 border-b border-[#E4D3B6]/80"
                   style={{ backgroundColor: softBg }}
@@ -651,26 +603,28 @@ export default function Home() {
                       />
                     </div>
                     <div className="p-2.5 space-y-2">
-                      <div
-                        className="h-9 rounded-lg flex items-center px-2.5"
-                        style={{
-                          background: `linear-gradient(120deg, ${template.color}24, ${template.color}0D)`,
-                        }}
-                      >
-                        <div className="space-y-1">
-                          <div
-                            className="h-1.5 w-16 rounded-full"
-                            style={{ backgroundColor: template.color }}
+                      <div className="h-14 rounded-lg overflow-hidden relative bg-[#EFE3CF]">
+                        {media?.banner && (
+                          <img
+                            src={media.banner}
+                            alt={template.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
-                          <div className="h-1 w-10 rounded-full bg-[#D5C19E]" />
-                        </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
-                        {[1, 2, 3].map((tile) => (
+                        {(media?.thumbs || []).map((thumb, idx) => (
                           <div
-                            key={tile}
-                            className="h-9 rounded-md bg-[#F6EDE0] border border-[#E4D3B6]/70"
-                          />
+                            key={idx}
+                            className="h-11 rounded-md overflow-hidden bg-[#F6EDE0] border border-[#E4D3B6]/70"
+                          >
+                            <img
+                              src={thumb}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -704,7 +658,7 @@ export default function Home() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6B6055] hover:text-[#241F1C] py-1.5 transition-colors"
                     >
-                      <span>Demo দেখুন</span>
+                      <span>Live Preview</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
 
@@ -854,7 +808,9 @@ export default function Home() {
                             {shop.name}
                           </h3>
                           <p className="text-xs font-mono text-[#8A7C63] truncate mt-0.5">
-                            /shop/{shop.slug}
+                            {shop.slug.startsWith('demo-')
+                              ? `${shop.slug.replace('demo-', '').replace(/^\w/, (c) => c.toUpperCase())} Flagship`
+                              : `/shop/${shop.slug}`}
                           </p>
                         </div>
                       </div>

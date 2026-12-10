@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { createClient } from "@/utils/supabase/client"
 import { PRESETS, LAYOUT_PRESETS, BLOCK_CATALOG, buildThemeConfig } from "@/theme/presets"
 import StorefrontPreview from "@/theme/StorefrontPreview"
-import { Sparkles, Palette, Type, LayoutGrid, ImageIcon } from "lucide-react"
+import { resolveShopBanner, resolveProductImage } from "@/utils/media"
+import { ArrowLeft, Sparkles, Palette, Type, LayoutGrid, ImageIcon } from "lucide-react"
 
 const SECTIONS = [
   { id: "Templates", icon: Sparkles, label: "Templates" },
@@ -65,8 +66,8 @@ export default function ThemeStudio() {
         .eq("status", "active")
         .order("created_at", { ascending: false })
 
-      setShop(shopData)
-      setProducts(productData || [])
+      setShop({ ...shopData, hero_image_url: resolveShopBanner(shopData) })
+      setProducts((productData || []).map((p) => ({ ...p, image_url: resolveProductImage(p) })))
       setThemeConfig(shopData.theme_config || buildThemeConfig(PRESETS[0]))
       setLoading(false)
     }
@@ -231,15 +232,23 @@ export default function ThemeStudio() {
 
   return (
     <div className="min-h-screen bg-[#EFE7D8]">
-      <div className="bg-[#FBF6EC] border-b border-[#E3D2B4] px-6 py-4 flex items-center justify-between shadow-sm">
+      <div className="bg-[#FFFDF9] border-b border-[#E4D3B6] px-6 py-3.5 flex items-center justify-between shadow-warm-sm">
         <div>
-          <a href="/dashboard" className="text-xs text-[#8A7C63] hover:text-[#A6472F]">Back to dashboard</a>
-          <h1 className="text-lg font-semibold text-[#241F1C] tracking-tight">Theme Studio</h1>
+          <a
+            href="/dashboard"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#8A7C63] hover:text-[#A6472F] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to overview</span>
+          </a>
+          <h1 className="font-display text-xl font-semibold text-[#241F1C] tracking-tight">
+            Theme Studio
+          </h1>
         </div>
         <button
           onClick={handleSave}
           disabled={saving}
-          className="bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] font-medium px-5 py-2.5 rounded-lg transition-colors shadow-sm"
+          className="btn-tactile bg-[#A6472F] hover:bg-[#84331F] disabled:opacity-50 text-[#FFFDF9] text-sm font-semibold px-5 py-2.5 rounded-xl shadow-warm-sm cursor-pointer"
         >
           {saving ? "Saving..." : saved ? "Saved ✓" : "Save changes"}
         </button>

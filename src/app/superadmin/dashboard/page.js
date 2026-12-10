@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { formatCurrency } from '@/utils/format'
 
 const PAGE_SIZE = 10
 
@@ -536,7 +537,7 @@ export default function SuperAdminDashboard() {
               <div className="bg-[#241F1C] rounded-2xl border border-[#3A332C] px-5 py-4">
                 <p className="text-xs text-[#8A7C63] mb-1">Platform Revenue</p>
                 <p className="text-2xl font-semibold text-[#E88D72]">
-                  Tk {platformRevenue.toFixed(2)}
+                  {formatCurrency(platformRevenue, { forceDecimals: true })}
                 </p>
                 <p className="text-[11px] text-[#8A7C63] mt-1">Excl. cancelled orders</p>
               </div>
@@ -589,7 +590,7 @@ export default function SuperAdminDashboard() {
                   <h2 className="font-semibold text-[#FBF6EC]">30-Day Orders Trend</h2>
                   <p className="text-xs text-[#8A7C63]">
                     {hoveredDay
-                      ? `${hoveredDay.fullDate}: ${hoveredDay.orders} order(s) · Tk ${hoveredDay.revenue.toFixed(2)}`
+                      ? `${hoveredDay.fullDate}: ${hoveredDay.orders} order(s) · ${formatCurrency(hoveredDay.revenue, { forceDecimals: true })}`
                       : 'Hover or tap any bar to inspect daily platform volume'}
                   </p>
                 </div>
@@ -615,7 +616,7 @@ export default function SuperAdminDashboard() {
                             onMouseLeave={() => setHoveredDay(null)}
                             onFocus={() => setHoveredDay(d)}
                             onClick={() => setHoveredDay(d)}
-                            title={`${d.fullDate}: ${d.orders} orders (Tk ${d.revenue.toFixed(2)})`}
+                            title={`${d.fullDate}: ${d.orders} orders (${formatCurrency(d.revenue, { forceDecimals: true })})`}
                             className="flex-1 h-full flex items-end justify-center cursor-pointer focus:outline-none"
                           >
                             <span
@@ -666,7 +667,7 @@ export default function SuperAdminDashboard() {
                         </p>
                       </div>
                       <span className="text-sm font-semibold text-[#E88D72] shrink-0">
-                        Tk {item.revenue.toFixed(2)}
+                        {formatCurrency(item.revenue, { forceDecimals: true })}
                       </span>
                     </div>
                   ))}

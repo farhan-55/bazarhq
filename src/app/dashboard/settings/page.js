@@ -171,20 +171,22 @@ export default function Settings() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7EFE0] px-6 py-10">
-      <div className="max-w-2xl mx-auto">
-        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
-          BazarHQ - Settings
+    <div className="px-4 sm:px-6 py-8 sm:py-10">
+      <div className="max-w-3xl mx-auto">
+        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
+          Storefront Branding
         </p>
-        <h1 className="text-[26px] font-semibold text-[#241F1C] mb-6">Shop settings</h1>
+        <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1 mb-6">
+          Shop settings
+        </h1>
 
         {saveMessage && (
-          <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 px-4 py-2.5 rounded-xl">
+          <p className="mb-5 text-sm text-[#2F6B4F] bg-[#2F6B4F]/10 border border-[#2F6B4F]/20 px-4 py-2.5 rounded-xl">
             {saveMessage}
           </p>
         )}
 
-        <div className="bg-[#FBF6EC] rounded-2xl shadow-md border border-[#E3D2B4] px-6 py-5 mb-6">
+        <div className="bg-[#FFFDF9] rounded-2xl shadow-warm-sm border border-[#E4D3B6] px-6 py-6 mb-6">
           <h2 className="font-semibold text-[#241F1C] mb-1">Shop banner</h2>
           <p className="text-sm text-[#6B6055] mb-4">
             Shown at the top of your storefront page.
@@ -195,20 +197,20 @@ export default function Settings() {
               <img
                 src={bannerPreview}
                 alt="Banner preview"
-                className="w-full h-32 object-cover rounded-lg mb-3"
+                className="w-full h-36 object-cover rounded-xl mb-3 border border-[#E4D3B6]"
               />
               <div className="flex gap-3">
                 <button
                   onClick={handleBannerConfirm}
                   disabled={uploadingBanner}
-                  className="bg-[#A6472F] hover:bg-[#7C331F] disabled:opacity-50 text-[#FBF6EC] text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                  className="btn-tactile bg-[#A6472F] hover:bg-[#84331F] disabled:opacity-50 text-[#FFFDF9] text-sm font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
                 >
                   {uploadingBanner ? 'Saving...' : 'Confirm banner'}
                 </button>
                 <button
                   onClick={handleBannerCancel}
                   disabled={uploadingBanner}
-                  className="bg-[#E3D2B4] hover:bg-[#DDCBAE] text-[#5B5347] text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                  className="bg-[#FBF6EC] border border-[#E4D3B6] hover:border-[#A6472F]/50 text-[#5B5347] text-sm font-medium px-4 py-2 rounded-xl transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -220,7 +222,7 @@ export default function Settings() {
                 <img
                   src={shop.hero_image_url}
                   alt="Shop banner"
-                  className="w-full h-32 object-cover rounded-lg mb-4"
+                  className="w-full h-36 object-cover rounded-xl mb-4 border border-[#E4D3B6]"
                 />
               )}
               <input
@@ -232,7 +234,7 @@ export default function Settings() {
               />
               <button
                 onClick={() => bannerInputRef.current.click()}
-                className="bg-[#E3D2B4] hover:bg-[#DDCBAE] text-[#5B5347] text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                className="btn-tactile bg-[#FBF6EC] border border-[#DFCCA8] hover:border-[#A6472F] text-[#241F1C] text-sm font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
               >
                 {shop.hero_image_url ? 'Change banner' : 'Upload banner'}
               </button>
@@ -240,7 +242,7 @@ export default function Settings() {
           )}
         </div>
 
-        <div className="bg-[#FBF6EC] rounded-2xl shadow-md border border-[#E3D2B4] px-6 py-5">
+        <div className="bg-[#FFFDF9] rounded-2xl shadow-warm-sm border border-[#E4D3B6] px-6 py-6">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div>
               <h2 className="font-semibold text-[#241F1C] mb-1">Shop accent color</h2>

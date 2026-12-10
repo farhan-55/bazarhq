@@ -1,5 +1,8 @@
-﻿export default function Hero({ shop, props }) {
-  if (!shop.hero_image_url) return null
+﻿import { resolveShopBanner } from "@/utils/media"
+
+export default function Hero({ shop, props }) {
+  const heroUrl = resolveShopBanner(shop)
+  if (!heroUrl) return null
 
   const heading = props?.heading
   const subheading = props?.subheading
@@ -7,11 +10,11 @@
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
       <div
-        className="w-full aspect-[21/9] sm:aspect-[3.4/1] rounded-3xl overflow-hidden relative shadow-lg border"
+        className="w-full aspect-[21/9] sm:aspect-[3.4/1] rounded-3xl overflow-hidden relative shadow-warm-lg border"
         style={{ borderColor: "var(--color-border)" }}
       >
         <img
-          src={shop.hero_image_url}
+          src={heroUrl}
           alt={shop.name}
           className="w-full h-full object-cover"
         />

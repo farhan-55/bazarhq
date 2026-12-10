@@ -5,6 +5,9 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { getCartItemKey } from '@/utils/products'
+import { resolveProductImage } from '@/utils/media'
+import { formatCurrency } from '@/utils/format'
+import ProductImageFallback from '@/components/ui/ProductImageFallback'
 import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 
 export default function Cart() {
@@ -116,20 +119,21 @@ export default function Cart() {
             <div className="space-y-3 mb-6">
               {cart.map((item) => {
                 const itemKey = getCartItemKey(item)
+                const imgSrc = resolveProductImage(item)
                 return (
                   <div
                     key={itemKey}
                     className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-4 flex items-center gap-4"
                   >
-                    {item.image_url ? (
+                    {imgSrc ? (
                       <img
-                        src={item.image_url}
+                        src={imgSrc}
                         alt={item.name}
-                        className="w-16 h-16 object-cover rounded-xl border border-[#E4D3B6]"
+                        className="w-16 h-16 object-cover rounded-xl border border-[#E4D3B6] shrink-0"
                       />
                     ) : (
-                      <div className="w-16 h-16 bg-[#E4D3B6]/60 rounded-xl flex items-center justify-center text-xs text-[#8A7C63]">
-                        No image
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#E4D3B6] shrink-0">
+                        <ProductImageFallback name={item.name} compact />
                       </div>
                     )}
 
@@ -139,7 +143,7 @@ export default function Cart() {
                         <p className="text-xs text-[#8A7C63] mt-0.5">{item.selected_variant}</p>
                       )}
                       <p className="text-sm font-bold mt-1" style={{ color: accent }}>
-                        ৳{item.price}
+                        {formatCurrency(item.price)}
                       </p>
                     </div>
 
@@ -181,7 +185,7 @@ export default function Cart() {
             <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 flex items-center justify-between mb-5">
               <span className="font-medium text-[#5B5347]">Order Total</span>
               <span className="text-2xl font-bold" style={{ color: accent }}>
-                ৳{total.toFixed(2)}
+                {formatCurrency(total, { forceDecimals: true })}
               </span>
             </div>
 

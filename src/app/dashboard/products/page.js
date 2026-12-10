@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { getDiscountInfo, isLowStock } from '@/utils/products'
 import { downloadCsv, toCsvString, validateImportedProductsCsv } from '@/utils/csv'
+import { resolveProductImage } from '@/utils/media'
+import { formatCurrency } from '@/utils/format'
 import SpotlightCard from '@/components/ui/SpotlightCard'
+import ProductImageFallback from '@/components/ui/ProductImageFallback'
 import { Search, X } from 'lucide-react'
 
 const STATUS_BADGE = {
@@ -306,7 +309,7 @@ export default function ProductsList() {
                     {importPreview.validRows.slice(0, 8).map((row, idx) => (
                       <tr key={idx}>
                         <td className="px-3 py-2 font-medium text-[#241F1C]">{row.name}</td>
-                        <td className="px-3 py-2 text-[#5B5347]">Tk {row.price}</td>
+                        <td className="px-3 py-2 text-[#5B5347]">{formatCurrency(row.price)}</td>
                         <td className="px-3 py-2 text-[#5B5347]">{row.stock_quantity}</td>
                         <td className="px-3 py-2 text-[#8A7C63]">{row.category || '-'}</td>
                         <td className="px-3 py-2 capitalize text-[#5B5347]">{row.status}</td>
@@ -424,22 +427,25 @@ export default function ProductsList() {
                     ? product.variants.length
                     : 0
 
+                  const imgSrc = resolveProductImage(product)
+
                   return (
                     <SpotlightCard
                       key={product.id}
                       className="card-interactive group bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm hover:shadow-warm-md hover:border-[#A6472F]/50 flex flex-col"
                     >
-                  <div className="relative">
-                    {product.image_url ? (
+                  <div className="relative h-44 overflow-hidden">
+                    {imgSrc ? (
                       <img
-                        src={product.image_url}
+                        src={imgSrc}
                         alt={product.name}
-                        className="w-full h-40 object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <div className="w-full h-40 bg-[#E3D2B4] flex items-center justify-center text-[#8A7C63] text-sm">
-                        No image
-                      </div>
+                      <ProductImageFallback
+                        category={product.category}
+                        name={product.name}
+                      />
                     )}
                     {lowStock && (
                       <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
@@ -467,10 +473,12 @@ export default function ProductsList() {
                     </div>
 
                     <div className="flex items-baseline gap-2">
-                      <p className="text-sm font-medium text-[#241F1C]">৳{product.price}</p>
+                      <p className="text-sm font-semibold text-[#241F1C]">
+                        {formatCurrency(product.price)}
+                      </p>
                       {hasDiscount && (
                         <p className="text-xs text-[#8A7C63] line-through">
-                          ৳{product.compare_at_price}
+                          {formatCurrency(product.compare_at_price)}
                         </p>
                       )}
                     </div>

@@ -13,6 +13,8 @@ import {
   normalizePaymentConfig,
 } from '@/utils/payments'
 import { getCartItemKey } from '@/utils/products'
+import { formatCurrency } from '@/utils/format'
+import { CheckCircle2 } from 'lucide-react'
 
 const STEPS = [
   { num: 1, label: 'Delivery' },
@@ -150,7 +152,7 @@ export default function Checkout() {
       return
     }
     if (paymentMethod === 'cod' && codDisabledByLimit) {
-      setError(`Cash on Delivery is unavailable for orders above Tk ${codMax}.`)
+      setError(`Cash on Delivery is unavailable for orders above ${formatCurrency(codMax)}.`)
       return
     }
     if (['bkash', 'nagad', 'rocket'].includes(paymentMethod)) {
@@ -279,8 +281,16 @@ export default function Checkout() {
         }}
         className="min-h-screen flex items-center justify-center px-4 py-10"
       >
-        <div className="bg-[#FBF6EC] rounded-2xl shadow-xl border border-[#E3D2B4] px-6 sm:px-8 py-9 max-w-md w-full text-center">
-          <p className="text-3xl mb-2">🎉 Order placed!</p>
+        <div className="bg-[#FFFDF9] rounded-3xl shadow-warm-lg border border-[#E4D3B6] px-6 sm:px-8 py-9 max-w-md w-full text-center">
+          <span
+            className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 text-white shadow-warm-sm"
+            style={{ backgroundColor: accent }}
+          >
+            <CheckCircle2 className="w-6 h-6" />
+          </span>
+          <h2 className="font-display text-2xl font-semibold text-[#241F1C] mb-2">
+            Order placed!
+          </h2>
           <p className="text-sm text-[#6B6055] mb-5">
             Thank you, <strong>{name}</strong>. Your order from{' '}
             <strong>{shop.name}</strong> has been received.
@@ -316,7 +326,7 @@ export default function Checkout() {
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#8A7C63]">Total</span>
               <span className="font-semibold" style={{ color: accent }}>
-                Tk {placedOrder.total.toFixed(2)}
+                {formatCurrency(placedOrder.total, { forceDecimals: true })}
               </span>
             </div>
           </div>
@@ -420,7 +430,7 @@ export default function Checkout() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Main Step Card */}
-          <div className="lg:col-span-2 bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 sm:p-6">
+          <div className="lg:col-span-2 bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6">
             {step === 1 && (
               <form onSubmit={handleNextStep1} className="space-y-4">
                 <h2 className="text-lg font-semibold text-[#241F1C] mb-2">
@@ -554,7 +564,7 @@ export default function Checkout() {
                             </p>
                             <p className="text-xs text-[#6B6055]">
                               {codDisabledByLimit
-                                ? `Unavailable for orders above Tk ${codMax}`
+                                ? `Unavailable for orders above ${formatCurrency(codMax)}`
                                 : 'Pay cash upon receiving your order.'}
                             </p>
                           </div>
@@ -661,13 +671,11 @@ export default function Checkout() {
                               Online Payment (bKash / Nagad / Card via SSLCommerz)
                             </p>
                             <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
-                              {paymentConfig.sslcommerz.sandbox !== false
-                                ? 'Sandbox'
-                                : 'SSLCommerz'}
+                              SSLCommerz
                             </span>
                           </div>
                           <p className="text-xs text-[#6B6055]">
-                            Cards, bKash, Nagad & Net Banking via secure SSLCommerz checkout
+                            Cards, bKash, Nagad &amp; Net Banking via secure SSLCommerz checkout
                           </p>
                         </div>
                       </label>
@@ -675,8 +683,8 @@ export default function Checkout() {
                       {paymentMethod === 'sslcommerz' && (
                         <div className="mt-3 pt-3 border-t border-[#E3D2B4]">
                           <div className="bg-[#F7EFE0] rounded-lg px-3.5 py-2.5 text-xs text-[#5B5347]">
-                            You will be securely redirected to SSLCommerz to complete Tk{' '}
-                            {total.toFixed(2)} payment after reviewing your order.
+                            You will be securely redirected to SSLCommerz to complete{' '}
+                            {formatCurrency(total, { forceDecimals: true })} payment after reviewing your order.
                           </div>
                         </div>
                       )}
@@ -811,8 +819,8 @@ export default function Checkout() {
                         ? 'Redirecting to SSLCommerz...'
                         : 'Placing order...'
                       : paymentMethod === 'sslcommerz'
-                      ? `Proceed to Online Payment (Tk ${total.toFixed(2)})`
-                      : `Place Order (Tk ${total.toFixed(2)})`}
+                      ? `Proceed to Online Payment (${formatCurrency(total, { forceDecimals: true })})`
+                      : `Place Order (${formatCurrency(total, { forceDecimals: true })})`}
                   </button>
                 </div>
               </div>
@@ -820,7 +828,7 @@ export default function Checkout() {
           </div>
 
           {/* Persistent Order Summary */}
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 lg:sticky lg:top-6">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 lg:sticky lg:top-6">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-[#8A7C63] mb-4">
               Order Summary ({cart.reduce((s, i) => s + i.quantity, 0)} items)
             </h2>
@@ -834,20 +842,20 @@ export default function Checkout() {
                       <p className="text-[11px] text-[#8A7C63]">{item.selected_variant}</p>
                     )}
                     <p className="text-xs text-[#8A7C63]">
-                      Tk {item.price} × {item.quantity}
+                      {formatCurrency(item.price)} × {item.quantity}
                     </p>
                   </div>
                   <span className="font-medium text-[#241F1C] shrink-0">
-                    Tk {(item.price * item.quantity).toFixed(2)}
+                    {formatCurrency(item.price * item.quantity, { forceDecimals: true })}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="border-t border-[#E3D2B4] pt-3 flex items-center justify-between">
+            <div className="border-t border-[#E4D3B6] pt-3 flex items-center justify-between">
               <span className="font-medium text-[#241F1C]">Total</span>
-              <span className="text-xl font-semibold" style={{ color: accent }}>
-                Tk {total.toFixed(2)}
+              <span className="text-xl font-bold" style={{ color: accent }}>
+                {formatCurrency(total, { forceDecimals: true })}
               </span>
             </div>
           </div>

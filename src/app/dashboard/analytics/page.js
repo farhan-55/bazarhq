@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/client'
 import { PAYMENT_METHOD_LABELS } from '@/utils/payments'
 import { isLowStock } from '@/utils/products'
 import { downloadCsv, toCsvString } from '@/utils/csv'
+import { formatCurrency } from '@/utils/format'
 
 const ALL_PAYMENT_METHODS = ['cod', 'bkash', 'nagad', 'rocket', 'sslcommerz']
 const ALL_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled']
@@ -364,28 +365,28 @@ export default function Analytics() {
 
         {/* Period Revenue Cards (excluding cancelled orders) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm px-5 py-5">
             <p className="text-xs font-medium text-[#8A7C63] mb-1">Today&apos;s Revenue</p>
             <p className="text-2xl font-semibold text-[#241F1C]">
-              Tk {todayRevenue.toFixed(2)}
+              {formatCurrency(todayRevenue, { forceDecimals: true })}
             </p>
           </div>
-          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm px-5 py-5">
             <p className="text-xs font-medium text-[#8A7C63] mb-1">This Week (7d)</p>
             <p className="text-2xl font-semibold text-[#241F1C]">
-              Tk {weekRevenue.toFixed(2)}
+              {formatCurrency(weekRevenue, { forceDecimals: true })}
             </p>
           </div>
-          <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs px-5 py-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm px-5 py-5">
             <p className="text-xs font-medium text-[#8A7C63] mb-1">This Month</p>
             <p className="text-2xl font-semibold text-[#A6472F]">
-              Tk {monthRevenue.toFixed(2)}
+              {formatCurrency(monthRevenue, { forceDecimals: true })}
             </p>
           </div>
         </div>
 
         {/* 30-Day Revenue Trend Chart (Lightweight CSS/SVG) */}
-        <div className="bg-[#FFFDF8] rounded-2xl border border-[#E3D2B4] shadow-xs p-5 sm:p-6">
+        <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="font-semibold text-[#241F1C]">
@@ -393,11 +394,11 @@ export default function Analytics() {
               </h2>
               <p className="text-xs text-[#8A7C63]">
                 {hoveredDay
-                  ? `${hoveredDay.fullDate}: Tk ${hoveredDay.revenue.toFixed(2)} (${hoveredDay.orders} order${hoveredDay.orders === 1 ? '' : 's'})`
+                  ? `${hoveredDay.fullDate}: ${formatCurrency(hoveredDay.revenue, { forceDecimals: true })} (${hoveredDay.orders} order${hoveredDay.orders === 1 ? '' : 's'})`
                   : 'Hover or tap any day to inspect daily revenue'}
               </p>
             </div>
-            <span className="text-xs text-[#8A7C63]">Daily gross revenue (Tk)</span>
+            <span className="text-xs text-[#8A7C63]">Daily gross revenue (৳)</span>
           </div>
 
           {(() => {
@@ -416,7 +417,7 @@ export default function Analytics() {
                         onMouseLeave={() => setHoveredDay(null)}
                         onFocus={() => setHoveredDay(d)}
                         onClick={() => setHoveredDay(d)}
-                        title={`${d.fullDate}: Tk ${d.revenue.toFixed(2)} (${d.orders} orders)`}
+                        title={`${d.fullDate}: ${formatCurrency(d.revenue, { forceDecimals: true })} (${d.orders} orders)`}
                         className="flex-1 h-full flex items-end justify-center group cursor-pointer focus:outline-none"
                       >
                         <span
@@ -495,11 +496,11 @@ export default function Analytics() {
 
         {/* Breakdowns: Payment Method & Order Status */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-[#241F1C]">Revenue by Payment Method</h2>
-              <span className="text-xs font-medium text-[#A6472F]">
-                Tk {filteredRevenue.toFixed(2)}
+              <span className="text-xs font-semibold text-[#A6472F]">
+                {formatCurrency(filteredRevenue, { forceDecimals: true })}
               </span>
             </div>
 
@@ -516,7 +517,7 @@ export default function Analytics() {
                         {PAYMENT_METHOD_LABELS[item.method] || item.method} ({item.count})
                       </span>
                       <span className="text-[#5B5347]">
-                        Tk {item.revenue.toFixed(2)} ({pct}%)
+                        {formatCurrency(item.revenue, { forceDecimals: true })} ({pct}%)
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-[#E3D2B4]/60 overflow-hidden">
@@ -531,7 +532,7 @@ export default function Analytics() {
             </div>
           </div>
 
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-[#241F1C]">Orders by Status</h2>
               <span className="text-xs text-[#8A7C63]">
@@ -543,7 +544,7 @@ export default function Analytics() {
               {statusBreakdown.map((item) => (
                 <div
                   key={item.status}
-                  className="flex items-center justify-between bg-white/50 border border-[#E3D2B4] rounded-xl px-3.5 py-2.5"
+                  className="flex items-center justify-between bg-[#FBF6EC]/70 border border-[#E4D3B6] rounded-xl px-3.5 py-2.5"
                 >
                   <span
                     className={`text-xs px-2.5 py-0.5 rounded-full font-medium capitalize ${
@@ -563,7 +564,7 @@ export default function Analytics() {
 
         {/* Top Products & Low Stock Alerts */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5">
             <h2 className="font-semibold text-[#241F1C] mb-4">Top-Selling Products</h2>
             {topProducts.length === 0 ? (
               <p className="text-sm text-[#8A7C63]">No sales data in this range.</p>
@@ -572,7 +573,7 @@ export default function Analytics() {
                 {topProducts.map((p, idx) => (
                   <div
                     key={p.name}
-                    className="flex items-center justify-between bg-white/50 border border-[#E3D2B4] rounded-xl px-3.5 py-2.5"
+                    className="flex items-center justify-between bg-[#FBF6EC]/70 border border-[#E4D3B6] rounded-xl px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-[#241F1C] truncate">
@@ -581,7 +582,7 @@ export default function Analytics() {
                       <p className="text-xs text-[#8A7C63]">{p.units} unit(s) sold</p>
                     </div>
                     <span className="text-sm font-semibold text-[#A6472F] shrink-0 ml-3">
-                      Tk {p.revenue.toFixed(2)}
+                      {formatCurrency(p.revenue, { forceDecimals: true })}
                     </span>
                   </div>
                 ))}
@@ -589,7 +590,7 @@ export default function Analytics() {
             )}
           </div>
 
-          <div className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5">
             <h2 className="font-semibold text-[#241F1C] mb-4">Low Stock Alerts</h2>
             {lowStockProducts.length === 0 ? (
               <p className="text-sm text-[#8A7C63]">All products are well stocked.</p>

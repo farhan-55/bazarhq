@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
+import { formatCurrency } from '@/utils/format'
 import SpotlightCard from '@/components/ui/SpotlightCard'
 import { AlertTriangle, Bell, Package, ShoppingBag } from 'lucide-react'
 
@@ -190,7 +191,7 @@ export default function Notifications() {
                           <p className="text-sm text-[#241F1C] truncate">
                             New order from{' '}
                             <span className="font-semibold">{order.customer_name}</span>{' '}
-                            — <span className="font-semibold text-[#A6472F]">Tk {order.total_amount}</span>
+                            — <span className="font-semibold text-[#A6472F]">{formatCurrency(order.total_amount)}</span>
                           </p>
                         </div>
 

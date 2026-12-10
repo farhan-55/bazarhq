@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '@/utils/payments'
+import { formatCurrency } from '@/utils/format'
+import { ArrowLeft, ShoppingBag } from 'lucide-react'
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -170,36 +172,38 @@ function TrackOrderContent() {
 
       <div
         style={{
-          backgroundColor: `color-mix(in srgb, ${accent} 18%, #FBF6EC)`,
+          backgroundColor: `color-mix(in srgb, ${accent} 14%, #FFFDF9)`,
         }}
-        className="border-b border-[#E3D2B4] px-4 sm:px-6 py-4 flex items-center justify-between gap-4"
+        className="border-b border-[#E4D3B6] px-4 sm:px-6 py-4 flex items-center justify-between gap-4 backdrop-blur-md"
       >
         <Link
           href={`/shop/${slug}`}
-          className="text-sm text-[#8A7C63] hover:text-[var(--accent)]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5B5347] hover:text-[var(--accent)] transition-colors"
         >
-          ← Back to {shopInfo?.name || 'shop'}
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to {shopInfo?.name || 'shop'}</span>
         </Link>
         <Link
           href={`/shop/${slug}/cart`}
-          className="text-sm font-medium hover:underline"
-          style={{ color: accent }}
+          className="btn-tactile inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-xl text-white shadow-xs"
+          style={{ backgroundColor: accent }}
         >
-          Cart
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span>Cart</span>
         </Link>
       </div>
 
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-medium">
+        <p className="text-[11px] tracking-[0.18em] uppercase text-[#8A7C63] font-semibold">
           {shopInfo?.name || slug} · Order Tracking
         </p>
-        <h1 className="text-2xl font-semibold text-[#241F1C] mt-1 mb-6">
+        <h1 className="font-display text-3xl font-semibold text-[#241F1C] mt-1 mb-6">
           Track your order
         </h1>
 
         <form
           onSubmit={handleSubmit}
-          className="bg-[#FBF6EC] rounded-2xl border border-[#E3D2B4] p-5 sm:p-6 space-y-4 mb-6"
+          className="bg-[#FFFDF9] rounded-2xl border border-[#E4D3B6] shadow-warm-sm p-5 sm:p-6 space-y-4 mb-6"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -414,15 +418,15 @@ function TrackOrderContent() {
                         {item.selected_variant ? ` (${item.selected_variant})` : ''} × {item.quantity}
                       </span>
                       <span className="text-[#5B5347] font-medium">
-                        Tk {(Number(item.price) * item.quantity).toFixed(2)}
+                        {formatCurrency(Number(item.price) * item.quantity, { forceDecimals: true })}
                       </span>
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-between items-center pt-3 mt-3 border-t border-[#E3D2B4]">
+                <div className="flex justify-between items-center pt-3 mt-3 border-t border-[#E4D3B6]">
                   <span className="text-sm font-semibold text-[#241F1C]">Total</span>
-                  <span className="text-lg font-semibold" style={{ color: accent }}>
-                    Tk {Number(order.total_amount).toFixed(2)}
+                  <span className="text-lg font-bold" style={{ color: accent }}>
+                    {formatCurrency(order.total_amount, { forceDecimals: true })}
                   </span>
                 </div>
               </div>

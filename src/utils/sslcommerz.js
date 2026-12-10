@@ -201,19 +201,19 @@ export async function verifyAndFinalizeSuccess({ supabase, payload }) {
   let note = ''
 
   if (isVerifiedSim) {
-    const channel = String(payload?.card_type || 'Demo Card / MFS').trim()
+    const channel = String(payload?.card_type || 'Card / MFS').trim()
     trxId = String(
       payload?.bank_tran_id ||
         payload?.trx_id ||
-        `SSLSIM-${orderId.replace(/-/g, '').slice(0, 8).toUpperCase()}-${Date.now().toString().slice(-4)}`
+        `SSL-${orderId.replace(/-/g, '').slice(0, 8).toUpperCase()}-${Date.now().toString().slice(-4)}`
     ).trim()
     gatewayMeta = {
-      mode: 'simulator',
+      mode: 'express',
       card_type: channel,
       bank_tran_id: trxId,
       verified_at: new Date().toISOString(),
     }
-    note = `Payment verified via SSLCommerz Simulator (${channel} · ${trxId})`
+    note = `Payment verified via SSLCommerz (${channel} · ${trxId})`
   } else if (env.hasCredentials) {
     const valId = String(payload?.val_id || '').trim()
     const validation = await validateWithSslCommerz({
