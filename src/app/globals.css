@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root {
+  --font-display-family: "Fraunces";
+  --font-sans-family: "Plus Jakarta Sans";
+  --font-bengali-family: "Hind Siliguri";
+  --font-mono-family: "Geist Mono";
   --background: #F6EDE0;
   --background-deep: #EFE3CF;
   --surface: #FBF6EC;
@@ -20,22 +24,22 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans), var(--font-bengali), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display), var(--font-bengali), Georgia, serif;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-sans: var(--font-sans-family), var(--font-bengali-family), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display-family), var(--font-bengali-family), Georgia, serif;
+  --font-mono: var(--font-mono-family), ui-monospace, monospace;
 }
 
 body {
   background: linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
   background-attachment: fixed;
   color: var(--foreground);
-  font-family: var(--font-sans), var(--font-bengali), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans-family), var(--font-bengali-family), system-ui, -apple-system, sans-serif;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
 .font-display {
-  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
+  font-family: var(--font-display-family), var(--font-bengali-family), Georgia, serif;
 }
 
 /* Warm layered ambient elevation (no harsh cold gray shadows) */
