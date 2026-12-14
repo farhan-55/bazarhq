@@ -3,11 +3,12 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/utils/supabase/client'
 import { SHOP_TEMPLATES } from '@/utils/templates'
+import { validateEmailAddress, validatePassword } from '@/utils/validation'
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -21,6 +22,7 @@ function SignupForm() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(null)
+  const [confirmationEmail, setConfirmationEmail] = useState(null)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -36,35 +38,55 @@ function SignupForm() {
 
   const handleSignup = async (e) => {
     e.preventDefault()
-    setLoading(true)
     setError(null)
 
-    const supabase = createClient()
-
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    })
-
-    if (error) {
-      setLoading(false)
-      setError(error.message)
+    const emailCheck = validateEmailAddress(email)
+    if (!emailCheck.valid) {
+      setError(emailCheck.error)
       return
     }
 
-    if (data.user) {
-      await supabase.from('profiles').insert({
-        id: data.user.id,
-        role: 'merchant',
-        email: data.user.email,
-      })
+    const passwordCheck = validatePassword(password)
+    if (!passwordCheck.valid) {
+      setError(passwordCheck.error)
+      return
     }
 
-    setLoading(false)
-    const nextUrl = selectedTemplate
-      ? `/create-shop?template=${encodeURIComponent(selectedTemplate.slug)}`
-      : '/create-shop'
-    router.push(nextUrl)
+    setLoading(true)
+
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: emailCheck.email,
+          password: passwordCheck.password,
+        }),
+      })
+      const json = await res.json()
+
+      if (!res.ok) {
+        setLoading(false)
+        setError(json?.error || 'Could not create account. Please try again.')
+        return
+      }
+
+      setLoading(false)
+
+      if (json?.requiresEmailConfirmation) {
+        setConfirmationEmail(emailCheck.email)
+        return
+      }
+
+      const nextUrl = selectedTemplate
+        ? `/create-shop?template=${encodeURIComponent(selectedTemplate.slug)}`
+        : '/create-shop'
+      router.refresh()
+      router.push(nextUrl)
+    } catch {
+      setLoading(false)
+      setError('Network error while creating account. Please try again.')
+    }
   }
 
   return (
@@ -157,7 +179,31 @@ function SignupForm() {
                 </div>
               )}
 
-              <form onSubmit={handleSignup} className="space-y-5">
+              {confirmationEmail ? (
+                <div className="space-y-4 bg-[#4B6350]/10 border border-[#4B6350]/25 rounded-2xl p-5">
+                  <div className="flex items-start gap-2.5 text-sm text-[#2F6B4F]">
+                    <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Check your inbox to verify your email</p>
+                      <p className="text-xs text-[#5B5347] mt-1 leading-relaxed">
+                        We sent a confirmation link to{' '}
+                        <span className="font-semibold text-[#241F1C]">
+                          {confirmationEmail}
+                        </span>
+                        . Open the link to activate your merchant account and set up your shop.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A6472F] hover:underline"
+                  >
+                    Go to login
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <form onSubmit={handleSignup} noValidate className="space-y-5">
                 <div>
                   <label className="block text-xs font-semibold text-[#5B5347] mb-1.5">
                     Email address
@@ -167,7 +213,10 @@ function SignupForm() {
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        if (error) setError(null)
+                      }}
                       required
                       placeholder="you@example.com"
                       className="w-full bg-[#FBF6EC] border border-[#DDCBAE] focus:border-[#A6472F] focus:ring-2 focus:ring-[#A6472F]/15 outline-none rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#241F1C] placeholder:text-[#B8AA90] transition-all"
@@ -220,6 +269,7 @@ function SignupForm() {
                   {!loading && <ArrowRight className="w-4 h-4" />}
                 </button>
               </form>
+              )}
 
               <p className="text-xs text-[#8A7C63] text-center mt-7">
                 Already have a shop?{' '}

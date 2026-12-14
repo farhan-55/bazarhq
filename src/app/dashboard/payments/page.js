@@ -49,8 +49,14 @@ export default function PaymentsPage() {
         return
       }
 
+      const normalized = normalizePaymentConfig(shopData.payment_config)
       setShop(shopData)
-      setConfig(normalizePaymentConfig(shopData.payment_config))
+      setConfig(normalized)
+      setEditingSecret({
+        bkash_number: !normalized.bkash.number,
+        nagad_number: !normalized.nagad.number,
+        rocket_number: !normalized.rocket.number,
+      })
       setLoading(false)
     }
 
@@ -117,12 +123,8 @@ export default function PaymentsPage() {
       }
     }
 
-    if (editingSecret.ssl_store_id) {
-      nextConfig.sslcommerz.store_id = (draftSecrets.ssl_store_id || '').trim()
-    }
-    if (editingSecret.ssl_store_passwd) {
-      nextConfig.sslcommerz.store_passwd = (draftSecrets.ssl_store_passwd || '').trim()
-    }
+    delete nextConfig.sslcommerz.store_id
+    delete nextConfig.sslcommerz.store_passwd
 
     const totalEnabled = [
       nextConfig.cod.enabled,
@@ -166,9 +168,14 @@ export default function PaymentsPage() {
       return
     }
 
+    const savedNormalized = normalizePaymentConfig(data.payment_config)
     setShop(data)
-    setConfig(normalizePaymentConfig(data.payment_config))
-    setEditingSecret({})
+    setConfig(savedNormalized)
+    setEditingSecret({
+      bkash_number: !savedNormalized.bkash.number,
+      nagad_number: !savedNormalized.nagad.number,
+      rocket_number: !savedNormalized.rocket.number,
+    })
     setDraftSecrets({})
     setSuccess('Payment settings saved. Sensitive credentials are masked.')
   }
@@ -224,7 +231,7 @@ export default function PaymentsPage() {
                 type="button"
                 onClick={() => toggleMethod('cod')}
                 aria-pressed={config.cod.enabled}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   config.cod.enabled
                     ? 'bg-green-100 text-green-700 border border-green-300'
                     : 'bg-[#E3D2B4] text-[#5B5347]'
@@ -289,7 +296,7 @@ export default function PaymentsPage() {
                     type="button"
                     onClick={() => toggleMethod(mfs.key)}
                     aria-pressed={methodCfg.enabled}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                       methodCfg.enabled
                         ? 'bg-green-100 text-green-700 border border-green-300'
                         : 'bg-[#E3D2B4] text-[#5B5347]'
@@ -407,125 +414,13 @@ export default function PaymentsPage() {
 
             {config.sslcommerz.enabled && (
               <div className="mt-4 pt-4 border-t border-[#E3D2B4]/70 space-y-3">
-                <label className="flex items-center gap-2 text-xs font-medium text-[#5B5347]">
-                  <input
-                    type="checkbox"
-                    checked={config.sslcommerz.sandbox !== false}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        sslcommerz: { ...prev.sslcommerz, sandbox: e.target.checked },
-                      }))
-                    }
-                  />
-                  Use BazarHQ Managed Gateway Mode
-                </label>
+                <p className="text-xs font-medium text-[#5B5347]">
+                  BazarHQ Managed Gateway
+                </p>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                    Merchant Store ID (optional in Managed Mode)
-                  </label>
-                  {editingSecret.ssl_store_id || !config.sslcommerz.store_id ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={
-                          editingSecret.ssl_store_id
-                            ? draftSecrets.ssl_store_id ?? ''
-                            : config.sslcommerz.store_id
-                        }
-                        onChange={(e) => {
-                          const val = e.target.value
-                          if (editingSecret.ssl_store_id) {
-                            setDraftSecrets((prev) => ({ ...prev, ssl_store_id: val }))
-                          } else {
-                            setConfig((prev) => ({
-                              ...prev,
-                              sslcommerz: { ...prev.sslcommerz, store_id: val },
-                            }))
-                          }
-                        }}
-                        placeholder="e.g. bazarhq_sandbox"
-                        className="flex-1 bg-white/60 border border-[#DDCBAE] focus:border-[#A6472F] rounded-lg px-3 py-2 text-sm text-[#241F1C] outline-none"
-                      />
-                      {config.sslcommerz.store_id && (
-                        <button
-                          type="button"
-                          onClick={() => cancelEditSecret('ssl_store_id')}
-                          className="text-xs text-[#8A7C63] hover:text-[#241F1C] px-2 py-1.5"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between bg-white/60 border border-[#DDCBAE] rounded-lg px-3 py-2">
-                      <span className="text-sm font-mono text-[#241F1C]">
-                        {maskCredential(config.sslcommerz.store_id)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => startEditSecret('ssl_store_id')}
-                        className="text-xs font-medium text-[#A6472F] hover:underline"
-                      >
-                        Change
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[#5B5347] mb-1.5">
-                    Store Password (optional in Managed Mode)
-                  </label>
-                  {editingSecret.ssl_store_passwd || !config.sslcommerz.store_passwd ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="password"
-                        value={
-                          editingSecret.ssl_store_passwd
-                            ? draftSecrets.ssl_store_passwd ?? ''
-                            : config.sslcommerz.store_passwd
-                        }
-                        onChange={(e) => {
-                          const val = e.target.value
-                          if (editingSecret.ssl_store_passwd) {
-                            setDraftSecrets((prev) => ({ ...prev, ssl_store_passwd: val }))
-                          } else {
-                            setConfig((prev) => ({
-                              ...prev,
-                              sslcommerz: { ...prev.sslcommerz, store_passwd: val },
-                            }))
-                          }
-                        }}
-                        placeholder="Enter store password"
-                        className="flex-1 bg-white/60 border border-[#DDCBAE] focus:border-[#A6472F] rounded-lg px-3 py-2 text-sm text-[#241F1C] outline-none"
-                      />
-                      {config.sslcommerz.store_passwd && (
-                        <button
-                          type="button"
-                          onClick={() => cancelEditSecret('ssl_store_passwd')}
-                          className="text-xs text-[#8A7C63] hover:text-[#241F1C] px-2 py-1.5"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between bg-white/60 border border-[#DDCBAE] rounded-lg px-3 py-2">
-                      <span className="text-sm font-mono text-[#241F1C]">
-                        {maskCredential(config.sslcommerz.store_passwd)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => startEditSecret('ssl_store_passwd')}
-                        className="text-xs font-medium text-[#A6472F] hover:underline"
-                      >
-                        Change
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <p className="text-xs text-[#6B6055] bg-white/60 border border-[#DDCBAE] rounded-lg px-3 py-2.5">
+                  Gateway credentials are managed securely by BazarHQ and are never stored in your public shop record.
+                </p>
               </div>
             )}
           </div>

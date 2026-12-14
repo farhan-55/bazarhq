@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/server'
 import {
   buildTrackRedirectUrl,
   finalizeFailedGatewayOutcome,
@@ -10,7 +10,7 @@ import {
 
 async function handleFail(request) {
   const payload = await parseGatewayPayload(request)
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const outcome = await finalizeFailedGatewayOutcome({
     supabase,
     payload,

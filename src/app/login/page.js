@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
+import { validateEmailAddress } from '@/utils/validation'
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,16 +25,27 @@ export default function Login() {
   const [showReset, setShowReset] = useState(false)
   const [resetEmail, setResetEmail] = useState('')
   const [resetSent, setResetSent] = useState(false)
+  const [resetError, setResetError] = useState(null)
   const [resetLoading, setResetLoading] = useState(false)
   const router = useRouter()
 
   const handleLogin = async (e) => {
     e.preventDefault()
-    setLoading(true)
     setError(null)
 
+    const emailCheck = validateEmailAddress(email, { allowReservedDomains: true })
+    if (!emailCheck.valid) {
+      setError(emailCheck.error)
+      return
+    }
+
+    setLoading(true)
+
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({
+      email: emailCheck.email,
+      password,
+    })
 
     setLoading(false)
 
@@ -47,15 +59,27 @@ export default function Login() {
 
   const handleResetPassword = async (e) => {
     e.preventDefault()
+    setResetError(null)
+
+    const emailCheck = validateEmailAddress(resetEmail, { allowReservedDomains: true })
+    if (!emailCheck.valid) {
+      setResetError(emailCheck.error)
+      return
+    }
+
     setResetLoading(true)
 
     const supabase = createClient()
 
-    await supabase.auth.resetPasswordForEmail(resetEmail, {
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(emailCheck.email, {
       redirectTo: `${window.location.origin}/reset-password`,
     })
 
     setResetLoading(false)
+    if (resetErr) {
+      setResetError(resetErr.message)
+      return
+    }
     setResetSent(true)
   }
 
@@ -141,7 +165,7 @@ export default function Login() {
                 Log in to manage your shop, products, and orders.
               </p>
 
-              <form onSubmit={handleLogin} className="space-y-5">
+              <form onSubmit={handleLogin} noValidate className="space-y-5">
                 <div>
                   <label className="block text-xs font-semibold text-[#5B5347] mb-1.5">
                     Email address
@@ -222,18 +246,24 @@ export default function Login() {
                       If an account exists for that email, a reset link has been sent.
                     </p>
                   ) : (
-                    <form onSubmit={handleResetPassword} className="space-y-3">
+                    <form onSubmit={handleResetPassword} noValidate className="space-y-3">
                       <p className="text-xs font-semibold text-[#5B5347]">
                         Reset your password
                       </p>
                       <input
                         type="email"
                         value={resetEmail}
-                        onChange={(e) => setResetEmail(e.target.value)}
+                        onChange={(e) => {
+                          setResetEmail(e.target.value)
+                          if (resetError) setResetError(null)
+                        }}
                         required
                         placeholder="Enter your account email"
                         className="w-full bg-[#FBF6EC] border border-[#DDCBAE] focus:border-[#A6472F] outline-none rounded-xl px-3.5 py-2 text-sm text-[#241F1C] placeholder:text-[#B8AA90]"
                       />
+                      {resetError && (
+                        <p className="text-xs text-[#A6472F]">{resetError}</p>
+                      )}
                       <div className="flex items-center gap-3">
                         <button
                           type="submit"

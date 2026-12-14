@@ -2,7 +2,8 @@ import { normalizeVariants, computeVariantsTotalStock } from './products'
 
 export function escapeCsvField(value) {
   if (value === null || value === undefined) return ''
-  const str = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  let str = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (/^[=+\-@]/.test(str)) str = `'${str}`
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`
   }
@@ -134,8 +135,8 @@ export function validateImportedProductsCsv(csvText) {
 
     let stockQuantity = 0
     if (record.stock_quantity !== undefined && record.stock_quantity !== '') {
-      const parsedStock = parseInt(record.stock_quantity, 10)
-      if (Number.isNaN(parsedStock) || parsedStock < 0) {
+      const parsedStock = Number(record.stock_quantity)
+      if (!Number.isInteger(parsedStock) || parsedStock < 0) {
         errors.push(
           `Row ${rowNum} (${record.name}): Invalid stock_quantity "${record.stock_quantity}".`
         )
@@ -146,8 +147,8 @@ export function validateImportedProductsCsv(csvText) {
 
     let lowStockThreshold = 5
     if (record.low_stock_threshold !== undefined && record.low_stock_threshold !== '') {
-      const parsedThresh = parseInt(record.low_stock_threshold, 10)
-      if (Number.isNaN(parsedThresh) || parsedThresh < 0) {
+      const parsedThresh = Number(record.low_stock_threshold)
+      if (!Number.isInteger(parsedThresh) || parsedThresh < 0) {
         errors.push(
           `Row ${rowNum} (${record.name}): Invalid low_stock_threshold "${record.low_stock_threshold}".`
         )

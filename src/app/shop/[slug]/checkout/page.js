@@ -54,7 +54,13 @@ export default function Checkout() {
 
   useEffect(() => {
     const load = async () => {
-      const existingCart = JSON.parse(localStorage.getItem(cartKey) || '[]')
+      let existingCart = []
+      try {
+        const parsed = JSON.parse(localStorage.getItem(cartKey) || '[]')
+        existingCart = Array.isArray(parsed) ? parsed : []
+      } catch {
+        localStorage.removeItem(cartKey)
+      }
 
       if (existingCart.length === 0) {
         router.push(`/shop/${slug}`)

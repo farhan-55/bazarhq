@@ -22,6 +22,20 @@ const FONT_OPTIONS = [
   { id: "mono", label: "Monospace" },
 ]
 
+function normalizeThemeConfig(raw) {
+  const defaults = buildThemeConfig(PRESETS[0])
+  if (!raw || typeof raw !== 'object') return defaults
+  const blocks = Array.isArray(raw.layout?.blocks) && raw.layout.blocks.length > 0
+    ? raw.layout.blocks
+    : defaults.layout.blocks
+  return {
+    ...defaults,
+    ...raw,
+    palette: { ...defaults.palette, ...(raw.palette || {}) },
+    layout: { ...defaults.layout, ...(raw.layout || {}), blocks },
+  }
+}
+
 export default function ThemeStudio() {
   const [shop, setShop] = useState(null)
   const [products, setProducts] = useState([])
@@ -31,6 +45,7 @@ export default function ThemeStudio() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(null)
+  const [actionError, setActionError] = useState(null)
   const [uploadingHero, setUploadingHero] = useState(false)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const router = useRouter()
@@ -68,7 +83,7 @@ export default function ThemeStudio() {
 
       setShop({ ...shopData, hero_image_url: resolveShopBanner(shopData) })
       setProducts((productData || []).map((p) => ({ ...p, image_url: resolveProductImage(p) })))
-      setThemeConfig(shopData.theme_config || buildThemeConfig(PRESETS[0]))
+      setThemeConfig(normalizeThemeConfig(shopData.theme_config))
       setLoading(false)
     }
 
@@ -145,7 +160,7 @@ export default function ThemeStudio() {
       ...prev,
       layout: {
         ...prev.layout,
-        blocks: prev.layout.blocks.map((b) =>
+        blocks: (prev.layout?.blocks || []).map((b) =>
           b.type === "navbar" ? { ...b, props: { ...b.props, logoUrl: url } } : b
         ),
       },
@@ -158,7 +173,7 @@ export default function ThemeStudio() {
       ...prev,
       layout: {
         ...prev.layout,
-        blocks: prev.layout.blocks.map((b) =>
+        blocks: (prev.layout?.blocks || []).map((b) =>
           b.type === "hero" ? { ...b, props: { ...b.props, [key]: value } } : b
         ),
       },
@@ -169,11 +184,16 @@ export default function ThemeStudio() {
   const handleHeroSelect = async (e) => {
     const file = e.target.files[0]
     if (!file) return
+    setActionError(null)
     setUploadingHero(true)
     const supabase = createClient()
     const fileName = `hero-${shop.id}-${Date.now()}.${file.name.split(".").pop()}`
     const { error: uploadError } = await supabase.storage.from("product-images").upload(fileName, file)
-    if (uploadError) { setUploadingHero(false); return }
+    if (uploadError) {
+      setActionError(uploadError.message || "Failed to upload hero image.")
+      setUploadingHero(false)
+      return
+    }
     const { data: publicUrlData } = supabase.storage.from("product-images").getPublicUrl(fileName)
     setShop((prev) => ({ ...prev, hero_image_url: publicUrlData.publicUrl }))
     setUploadingHero(false)
@@ -183,28 +203,44 @@ export default function ThemeStudio() {
   const handleLogoSelect = async (e) => {
     const file = e.target.files[0]
     if (!file) return
+    setActionError(null)
     setUploadingLogo(true)
     const supabase = createClient()
     const fileName = `logo-${shop.id}-${Date.now()}.${file.name.split(".").pop()}`
     const { error: uploadError } = await supabase.storage.from("product-images").upload(fileName, file)
-    if (uploadError) { setUploadingLogo(false); return }
+    if (uploadError) {
+      setActionError(uploadError.message || "Failed to upload logo image.")
+      setUploadingLogo(false)
+      return
+    }
     const { data: publicUrlData } = supabase.storage.from("product-images").getPublicUrl(fileName)
     setNavbarLogo(publicUrlData.publicUrl)
     setUploadingLogo(false)
   }
 
   const handleSave = async () => {
+    setActionError(null)
     setSaving(true)
     const supabase = createClient()
     const payloadConfig = { ...themeConfig, customized: true }
     const { data, error: saveError } = await supabase
       .from("shops")
-      .update({ theme_config: payloadConfig, hero_image_url: shop.hero_image_url })
+      .update({
+        theme_config: payloadConfig,
+        theme_color: payloadConfig?.palette?.accent || shop.theme_color,
+        hero_image_url: shop.hero_image_url,
+      })
       .eq("id", shop.id)
       .select()
       .single()
     setSaving(false)
-    if (!saveError) { setShop(data); setThemeConfig(payloadConfig); setSaved(true) }
+    if (saveError) {
+      setActionError(saveError.message || "Could not save theme changes.")
+      return
+    }
+    setShop(data)
+    setThemeConfig(payloadConfig)
+    setSaved(true)
   }
 
   if (loading) {
@@ -253,6 +289,11 @@ export default function ThemeStudio() {
           {saving ? "Saving..." : saved ? "Saved ✓" : "Save changes"}
         </button>
       </div>
+      {actionError && (
+        <div className="bg-red-50 border-b border-red-200 px-6 py-2.5 text-xs font-medium text-red-700">
+          {actionError}
+        </div>
+      )}
 
       <div className="flex" style={{ height: "calc(100vh - 65px)" }}>
         {/* Icon rail */}

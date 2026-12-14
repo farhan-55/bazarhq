@@ -4,11 +4,43 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
-import { getCartItemKey } from '@/utils/products'
+import { getCartItemKey, normalizeVariants } from '@/utils/products'
 import { resolveProductImage } from '@/utils/media'
 import { formatCurrency } from '@/utils/format'
 import ProductImageFallback from '@/components/ui/ProductImageFallback'
 import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+
+function readCart(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '[]')
+    return Array.isArray(value) ? value : []
+  } catch {
+    localStorage.removeItem(key)
+    return []
+  }
+}
+
+function reconcileItem(item, product) {
+  const variants = normalizeVariants(product.variants)
+  let maxStock = Number(product.stock_quantity || 0)
+  let price = Number(product.price || 0)
+  if (variants.length) {
+    const selected = new Map(String(item.selected_variant || '').split(', ').map((p) => {
+      const at = p.indexOf(': ')
+      return at > 0 ? [p.slice(0, at), p.slice(at + 2)] : ['', '']
+    }))
+    const options = variants.map((group) =>
+      group.options.find((option) => option.value === selected.get(group.name))
+    )
+    if (options.some((option) => !option)) return null
+    maxStock = Math.min(maxStock, ...options.map((option) => Number(option.stock || 0)))
+    options.forEach((option) => {
+      if (option.price !== null && option.price !== undefined) price = Number(option.price)
+    })
+  }
+  if (maxStock <= 0) return null
+  return { ...item, name: product.name, price, maxStock, quantity: Math.min(item.quantity, maxStock) }
+}
 
 export default function Cart() {
   const { slug } = useParams()
@@ -24,7 +56,7 @@ export default function Cart() {
 
       const { data: shop } = await supabase
         .from('shops')
-        .select('theme_color, theme_config')
+        .select('id, theme_color, theme_config')
         .eq('slug', slug)
         .eq('is_published', true)
         .single()
@@ -34,8 +66,23 @@ export default function Cart() {
         setAccent(accentColor)
       }
 
-      const existingCart = JSON.parse(localStorage.getItem(cartKey) || '[]')
-      setCart(existingCart)
+      const existingCart = readCart(cartKey)
+      const ids = [...new Set(existingCart.map((item) => item.id).filter(Boolean))]
+      let nextCart = []
+      if (shop && ids.length) {
+        const { data: products } = await supabase
+          .from('products')
+          .select('id, name, price, stock_quantity, variants, status')
+          .eq('shop_id', shop.id)
+          .eq('status', 'active')
+          .in('id', ids)
+        const byId = new Map((products || []).map((product) => [product.id, product]))
+        nextCart = existingCart
+          .map((item) => byId.has(item.id) ? reconcileItem(item, byId.get(item.id)) : null)
+          .filter(Boolean)
+      }
+      localStorage.setItem(cartKey, JSON.stringify(nextCart))
+      setCart(nextCart)
       setLoaded(true)
     }
 
@@ -45,7 +92,9 @@ export default function Cart() {
   const updateQuantity = (itemKey, newQuantity) => {
     if (newQuantity < 1) return
     const updatedCart = cart.map((item) =>
-      getCartItemKey(item) === itemKey ? { ...item, quantity: newQuantity } : item
+      getCartItemKey(item) === itemKey
+        ? { ...item, quantity: Math.min(newQuantity, item.maxStock || newQuantity) }
+        : item
     )
     setCart(updatedCart)
     localStorage.setItem(cartKey, JSON.stringify(updatedCart))
@@ -162,6 +211,7 @@ export default function Cart() {
                       <button
                         type="button"
                         onClick={() => updateQuantity(itemKey, item.quantity + 1)}
+                        disabled={item.quantity >= (item.maxStock || Infinity)}
                         aria-label="Increase quantity"
                         className="w-7 h-7 rounded-lg text-[#5B5347] hover:bg-[#E4D3B6]/60 flex items-center justify-center cursor-pointer transition-colors"
                       >

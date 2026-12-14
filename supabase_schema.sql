@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS public.shops (
     "bkash": { "enabled": false, "number": "", "instructions": "" },
     "nagad": { "enabled": false, "number": "", "instructions": "" },
     "rocket": { "enabled": false, "number": "", "instructions": "" },
-    "sslcommerz": { "enabled": false, "store_id": "", "store_passwd": "", "sandbox": true }
+    "sslcommerz": { "enabled": false, "sandbox": true }
   }'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS public.order_items (
 
 -- Helpful indexes for common queries
 CREATE INDEX IF NOT EXISTS idx_shops_owner_id ON public.shops(owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_shops_one_per_owner
+  ON public.shops(owner_id) WHERE owner_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_shops_published_created ON public.shops(is_published, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_products_shop_status ON public.products(shop_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON public.orders(shop_id, created_at DESC);
@@ -119,6 +121,92 @@ AS $$
   );
 $$;
 
+-- Central suspension guard used by every merchant-owned mutation policy.
+CREATE OR REPLACE FUNCTION public.is_active_merchant(p_user_id uuid DEFAULT auth.uid())
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = p_user_id
+      AND role = 'merchant'
+      AND is_suspended = false
+  );
+$$;
+
+-- Validates email syntax and blocks reserved/disposable domains
+CREATE OR REPLACE FUNCTION public.is_valid_email(p_email text)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  v_email text;
+  v_local text;
+  v_domain text;
+  v_tld text;
+BEGIN
+  IF p_email IS NULL THEN
+    RETURN false;
+  END IF;
+
+  v_email := lower(trim(p_email));
+
+  IF length(v_email) < 5 OR length(v_email) > 254 THEN
+    RETURN false;
+  END IF;
+
+  IF v_email ~ '\s' OR v_email ~ '\.\.' THEN
+    RETURN false;
+  END IF;
+
+  IF v_email !~ '^[a-z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$' THEN
+    RETURN false;
+  END IF;
+
+  v_local := split_part(v_email, '@', 1);
+  v_domain := split_part(v_email, '@', 2);
+
+  IF length(v_local) > 64 OR length(v_domain) > 253 THEN
+    RETURN false;
+  END IF;
+
+  IF left(v_local, 1) = '.' OR right(v_local, 1) = '.' THEN
+    RETURN false;
+  END IF;
+
+  IF v_domain ~ '(^|\.)-' OR v_domain ~ '-(\.|$)' THEN
+    RETURN false;
+  END IF;
+
+  v_tld := regexp_replace(v_domain, '^.*\.', '');
+  IF v_tld !~ '^([a-z]{2,24}|xn--[a-z0-9]{2,59})$' THEN
+    RETURN false;
+  END IF;
+
+  IF v_tld IN ('local', 'localhost', 'internal', 'invalid', 'example', 'test', 'lan', 'home', 'arpa') THEN
+    RETURN false;
+  END IF;
+
+  IF v_domain IN (
+    'example.com', 'example.org', 'example.net',
+    'test.com', 'test.org', 'test.net',
+    'domain.com', 'email.com',
+    'mailinator.com', 'guerrillamail.com', 'guerrillamail.org', 'guerrillamail.net',
+    'sharklasers.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com',
+    '10minutemail.com', 'trashmail.com', 'throwawaymail.com',
+    'fakeinbox.com', 'getnada.com', 'dispostable.com', 'maildrop.cc'
+  ) THEN
+    RETURN false;
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
 -- Automatically create a merchant profile on signup so profile exists even when
 -- Supabase email confirmation is enabled (where client session may be null at signup).
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -128,8 +216,13 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF NOT public.is_valid_email(NEW.email) THEN
+    RAISE EXCEPTION 'Invalid email address. Please sign up with a valid email.'
+      USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.profiles (id, email, role)
-  VALUES (NEW.id, NEW.email, 'merchant')
+  VALUES (NEW.id, lower(trim(NEW.email)), 'merchant')
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
@@ -140,6 +233,26 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user();
+
+CREATE OR REPLACE FUNCTION public.validate_profile_email()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.email IS NULL OR NOT public.is_valid_email(NEW.email) THEN
+    RAISE EXCEPTION 'Invalid email address on profile.'
+      USING ERRCODE = '22023';
+  END IF;
+  NEW.email := lower(trim(NEW.email));
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validate_profile_email ON public.profiles;
+CREATE TRIGGER trg_validate_profile_email
+  BEFORE INSERT OR UPDATE OF email ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.validate_profile_email();
 
 -- Guard product updates made by non-owners during guest/customer checkout so only
 -- stock_quantity can be decremented (prevents price/name/status tampering).
@@ -222,11 +335,8 @@ DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
   TO authenticated
-  USING (auth.uid() = id OR public.is_super_admin())
-  WITH CHECK (
-    (auth.uid() = id AND role = 'merchant')
-    OR public.is_super_admin()
-  );
+  USING (public.is_super_admin())
+  WITH CHECK (public.is_super_admin());
 
 -- SHOPS policies
 DROP POLICY IF EXISTS "Published shops are publicly viewable" ON public.shops;
@@ -243,20 +353,20 @@ DROP POLICY IF EXISTS "Authenticated users can create their own shop" ON public.
 CREATE POLICY "Authenticated users can create their own shop"
   ON public.shops FOR INSERT
   TO authenticated
-  WITH CHECK (auth.uid() = owner_id);
+  WITH CHECK (auth.uid() = owner_id AND public.is_active_merchant());
 
 DROP POLICY IF EXISTS "Owners and super_admins can update shops" ON public.shops;
 CREATE POLICY "Owners and super_admins can update shops"
   ON public.shops FOR UPDATE
   TO authenticated
-  USING (auth.uid() = owner_id OR public.is_super_admin())
-  WITH CHECK (auth.uid() = owner_id OR public.is_super_admin());
+  USING ((auth.uid() = owner_id AND public.is_active_merchant()) OR public.is_super_admin())
+  WITH CHECK ((auth.uid() = owner_id AND public.is_active_merchant()) OR public.is_super_admin());
 
 DROP POLICY IF EXISTS "Owners and super_admins can delete shops" ON public.shops;
 CREATE POLICY "Owners and super_admins can delete shops"
   ON public.shops FOR DELETE
   TO authenticated
-  USING (auth.uid() = owner_id OR public.is_super_admin());
+  USING ((auth.uid() = owner_id AND public.is_active_merchant()) OR public.is_super_admin());
 
 -- PRODUCTS policies
 DROP POLICY IF EXISTS "Active products of published shops are publicly viewable" ON public.products;
@@ -273,7 +383,7 @@ CREATE POLICY "Active products of published shops are publicly viewable"
     )
     OR EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
   );
@@ -290,36 +400,23 @@ CREATE POLICY "Shop owners can insert products"
   );
 
 DROP POLICY IF EXISTS "Shop owners and checkout customers can update products" ON public.products;
-CREATE POLICY "Shop owners and checkout customers can update products"
+DROP POLICY IF EXISTS "Shop owners can update products" ON public.products;
+CREATE POLICY "Shop owners can update products"
   ON public.products FOR UPDATE
-  TO anon, authenticated
+  TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
-    OR (
-      status = 'active'
-      AND EXISTS (
-        SELECT 1 FROM public.shops s
-        WHERE s.id = shop_id AND s.is_published = true
-      )
-    )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
-    OR (
-      status = 'active'
-      AND EXISTS (
-        SELECT 1 FROM public.shops s
-        WHERE s.id = shop_id AND s.is_published = true
-      )
-    )
   );
 
 DROP POLICY IF EXISTS "Shop owners can delete products" ON public.products;
@@ -329,7 +426,7 @@ CREATE POLICY "Shop owners can delete products"
   USING (
     EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
   );
@@ -339,27 +436,18 @@ CREATE POLICY "Shop owners can delete products"
 -- which requires a SELECT policy allowing the caller to read back the newly inserted row.
 -- The 5-second window lets RETURNING succeed during checkout without exposing historical orders.
 DROP POLICY IF EXISTS "Anyone can place orders in published shops" ON public.orders;
-CREATE POLICY "Anyone can place orders in published shops"
-  ON public.orders FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.is_published = true
-    )
-  );
 
 DROP POLICY IF EXISTS "Owners, super_admins, and immediate checkout can view orders" ON public.orders;
-CREATE POLICY "Owners, super_admins, and immediate checkout can view orders"
+DROP POLICY IF EXISTS "Owners and super_admins can view orders" ON public.orders;
+CREATE POLICY "Owners and super_admins can view orders"
   ON public.orders FOR SELECT
-  TO anon, authenticated
+  TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.shops s
       WHERE s.id = shop_id AND s.owner_id = auth.uid()
     )
     OR public.is_super_admin()
-    OR created_at >= now() - interval '5 seconds'
   );
 
 DROP POLICY IF EXISTS "Shop owners can update order status" ON public.orders;
@@ -369,31 +457,20 @@ CREATE POLICY "Shop owners can update order status"
   USING (
     EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.shops s
-      WHERE s.id = shop_id AND s.owner_id = auth.uid()
+      WHERE s.id = shop_id AND s.owner_id = auth.uid() AND public.is_active_merchant()
     )
     OR public.is_super_admin()
   );
 
 -- ORDER_ITEMS policies
 DROP POLICY IF EXISTS "Anyone can insert order items for published shops" ON public.order_items;
-CREATE POLICY "Anyone can insert order items for published shops"
-  ON public.order_items FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (
-    EXISTS (
-      SELECT 1
-      FROM public.orders o
-      JOIN public.shops s ON s.id = o.shop_id
-      WHERE o.id = order_id AND s.is_published = true
-    )
-  );
 
 DROP POLICY IF EXISTS "Shop owners and super_admins can view order items" ON public.order_items;
 CREATE POLICY "Shop owners and super_admins can view order items"
@@ -413,9 +490,15 @@ CREATE POLICY "Shop owners and super_admins can view order items"
 -- 4. STORAGE BUCKET & POLICIES (product-images)
 -- -----------------------------------------------------------------------------
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('product-images', 'product-images', true)
-ON CONFLICT (id) DO UPDATE SET public = true;
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'product-images', 'product-images', true, 5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS "Public read access for product-images" ON storage.objects;
 CREATE POLICY "Public read access for product-images"
@@ -433,13 +516,16 @@ DROP POLICY IF EXISTS "Authenticated users can update product-images" ON storage
 CREATE POLICY "Authenticated users can update product-images"
   ON storage.objects FOR UPDATE
   TO authenticated
-  USING (bucket_id = 'product-images');
+  USING (bucket_id = 'product-images' AND owner_id = auth.uid()::text)
+  WITH CHECK (bucket_id = 'product-images' AND owner_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS "Authenticated users can delete product-images" ON storage.objects;
 CREATE POLICY "Authenticated users can delete product-images"
   ON storage.objects FOR DELETE
   TO authenticated
-  USING (bucket_id = 'product-images');
+  USING (bucket_id = 'product-images' AND owner_id = auth.uid()::text);
+
+REVOKE INSERT ON public.orders, public.order_items FROM anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 5. SAMPLE SEED DATA FOR THE 5 DEMO SHOPS (src/utils/templates.js)
@@ -790,6 +876,120 @@ CREATE TRIGGER trg_sync_order_status_timeline
   FOR EACH ROW
   EXECUTE FUNCTION public.sync_order_status_timeline();
 
+-- Enforce the fulfillment/payment state machines in the database so web,
+-- mobile, and direct REST callers cannot disagree about valid transitions.
+CREATE OR REPLACE FUNCTION public.guard_order_state_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF OLD.status IN ('delivered', 'cancelled')
+       OR (OLD.status = 'pending' AND NEW.status NOT IN ('confirmed', 'cancelled'))
+       OR (OLD.status = 'confirmed' AND NEW.status NOT IN ('shipped', 'cancelled'))
+       OR (OLD.status = 'shipped' AND NEW.status NOT IN ('delivered', 'cancelled')) THEN
+      RAISE EXCEPTION 'Invalid order status transition: % -> %', OLD.status, NEW.status;
+    END IF;
+  END IF;
+
+  IF NEW.payment_status IS DISTINCT FROM OLD.payment_status
+     AND COALESCE(auth.role(), '') <> 'service_role' THEN
+    IF OLD.payment_status = 'paid'
+       OR (OLD.payment_method = 'sslcommerz')
+       OR (OLD.payment_method IN ('bkash', 'nagad', 'rocket')
+           AND NOT (OLD.payment_status = 'pending_verification' AND NEW.payment_status IN ('paid', 'failed')))
+       OR (OLD.payment_method = 'cod'
+           AND NOT (OLD.payment_status = 'pending' AND NEW.payment_status = 'paid')) THEN
+      RAISE EXCEPTION 'Invalid payment status transition for %: % -> %',
+        OLD.payment_method, OLD.payment_status, NEW.payment_status;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_order_state_transition ON public.orders;
+CREATE TRIGGER trg_guard_order_state_transition
+  BEFORE UPDATE ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.guard_order_state_transition();
+
+CREATE OR REPLACE FUNCTION public.restore_cancelled_order_inventory()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_item record;
+  v_product public.products%ROWTYPE;
+  v_parts text[];
+  v_group jsonb;
+  v_opt jsonb;
+  v_new_options jsonb;
+  v_updated_variants jsonb;
+BEGIN
+  IF NEW.status <> 'cancelled' OR OLD.status = 'cancelled' THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM set_config('bazarhq.in_place_order', 'true', true);
+  FOR v_item IN
+    SELECT product_id, quantity, selected_variant
+    FROM public.order_items
+    WHERE order_id = NEW.id AND product_id IS NOT NULL
+  LOOP
+    SELECT * INTO v_product
+    FROM public.products
+    WHERE id = v_item.product_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
+
+    v_updated_variants := v_product.variants;
+    IF v_item.selected_variant IS NOT NULL
+       AND jsonb_typeof(v_product.variants) = 'array' THEN
+      v_parts := string_to_array(v_item.selected_variant, ', ');
+      v_updated_variants := '[]'::jsonb;
+      FOR v_group IN SELECT value FROM jsonb_array_elements(v_product.variants)
+      LOOP
+        v_new_options := '[]'::jsonb;
+        FOR v_opt IN SELECT value FROM jsonb_array_elements(COALESCE(v_group->'options', '[]'::jsonb))
+        LOOP
+          IF ((v_group->>'name') || ': ' || (v_opt->>'value')) = ANY(v_parts) THEN
+            v_opt := jsonb_set(
+              v_opt,
+              '{stock}',
+              to_jsonb(COALESCE((v_opt->>'stock')::integer, 0) + v_item.quantity)
+            );
+          END IF;
+          v_new_options := v_new_options || jsonb_build_array(v_opt);
+        END LOOP;
+        v_updated_variants := v_updated_variants || jsonb_build_array(
+          jsonb_set(v_group, '{options}', v_new_options)
+        );
+      END LOOP;
+    END IF;
+
+    UPDATE public.products
+    SET stock_quantity = stock_quantity + v_item.quantity,
+        variants = v_updated_variants
+    WHERE id = v_product.id;
+  END LOOP;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_restore_cancelled_order_inventory ON public.orders;
+CREATE TRIGGER trg_restore_cancelled_order_inventory
+  AFTER UPDATE OF status ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.restore_cancelled_order_inventory();
+
 -- Atomic Checkout RPC (shared by Web and Mobile apps)
 CREATE OR REPLACE FUNCTION public.place_order(
   p_shop_slug text,
@@ -831,6 +1031,7 @@ DECLARE
   v_o_val text;
   v_opt_stock integer;
   v_matched_count integer;
+  v_group_match_count integer;
   v_res_item jsonb;
 BEGIN
   IF NULLIF(trim(COALESCE(p_customer_name, '')), '') IS NULL THEN
@@ -838,6 +1039,9 @@ BEGIN
   END IF;
   IF NULLIF(trim(COALESCE(p_customer_phone, '')), '') IS NULL THEN
     RAISE EXCEPTION 'Customer phone is required';
+  END IF;
+  IF regexp_replace(COALESCE(p_customer_phone, ''), '\D', '', 'g') !~ '^01[3-9][0-9]{8}$' THEN
+    RAISE EXCEPTION 'A valid 11-digit Bangladeshi phone number is required';
   END IF;
   IF NULLIF(trim(COALESCE(p_delivery_address, '')), '') IS NULL THEN
     RAISE EXCEPTION 'Delivery address is required';
@@ -878,6 +1082,18 @@ BEGIN
   v_tx_id := NULLIF(trim(COALESCE(p_transaction_id, '')), '');
   IF p_payment_method IN ('bkash', 'nagad', 'rocket') AND v_tx_id IS NULL THEN
     RAISE EXCEPTION 'Transaction ID is required for %', p_payment_method;
+  END IF;
+  IF p_payment_method IN ('bkash', 'nagad', 'rocket') THEN
+    IF length(v_tx_id) < 6 OR length(v_tx_id) > 64 OR v_tx_id !~ '^[A-Za-z0-9_-]+$' THEN
+      RAISE EXCEPTION 'Invalid transaction ID format';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.orders
+      WHERE payment_method = p_payment_method
+        AND lower(transaction_id) = lower(v_tx_id)
+    ) THEN
+      RAISE EXCEPTION 'This transaction ID has already been used';
+    END IF;
   END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
@@ -920,12 +1136,14 @@ BEGIN
       LOOP
         v_new_options := '[]'::jsonb;
         v_g_name := v_group->>'name';
+        v_group_match_count := 0;
 
         FOR v_opt IN SELECT value FROM jsonb_array_elements(COALESCE(v_group->'options', '[]'::jsonb))
         LOOP
           v_o_val := v_opt->>'value';
           IF (v_g_name || ': ' || v_o_val) = ANY(v_parts) THEN
             v_matched_count := v_matched_count + 1;
+            v_group_match_count := v_group_match_count + 1;
             v_opt_stock := COALESCE((v_opt->>'stock')::integer, 0);
             IF v_opt_stock < v_qty THEN
               RAISE EXCEPTION '% (%) only has % left.', v_product.name, v_selected_variant, v_opt_stock;
@@ -938,12 +1156,17 @@ BEGIN
           v_new_options := v_new_options || jsonb_build_array(v_opt);
         END LOOP;
 
+        IF v_group_match_count <> 1 THEN
+          RAISE EXCEPTION 'Select exactly one valid option for variant group %', v_g_name;
+        END IF;
+
         v_updated_variants := v_updated_variants || jsonb_build_array(
           jsonb_set(v_group, '{options}', v_new_options)
         );
       END LOOP;
 
-      IF v_matched_count < jsonb_array_length(v_product.variants) THEN
+      IF v_matched_count <> jsonb_array_length(v_product.variants)
+         OR cardinality(v_parts) <> jsonb_array_length(v_product.variants) THEN
         RAISE EXCEPTION 'Invalid variant selection for %', v_product.name;
       END IF;
 
@@ -1150,6 +1373,68 @@ CREATE POLICY "Super admins can delete announcements"
   TO authenticated
   USING (public.is_super_admin());
 
+CREATE OR REPLACE FUNCTION public.admin_create_announcement(p_title text, p_message text)
+RETURNS public.announcements
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE v_row public.announcements%ROWTYPE;
+BEGIN
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Forbidden'; END IF;
+  IF NULLIF(trim(p_title), '') IS NULL OR NULLIF(trim(p_message), '') IS NULL THEN
+    RAISE EXCEPTION 'Title and message are required';
+  END IF;
+  INSERT INTO public.announcements(title, message, created_by)
+  VALUES (trim(p_title), trim(p_message), auth.uid()) RETURNING * INTO v_row;
+  INSERT INTO public.audit_logs(admin_id, action_type, target_entity, details)
+  VALUES (auth.uid(), 'announcement_created', v_row.id::text, jsonb_build_object('title', v_row.title));
+  RETURN v_row;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_toggle_announcement(p_id uuid, p_is_active boolean)
+RETURNS public.announcements
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE v_row public.announcements%ROWTYPE;
+BEGIN
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Forbidden'; END IF;
+  UPDATE public.announcements SET is_active = p_is_active WHERE id = p_id
+  RETURNING * INTO v_row;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Announcement not found'; END IF;
+  INSERT INTO public.audit_logs(admin_id, action_type, target_entity, details)
+  VALUES (auth.uid(), 'announcement_toggled', v_row.id::text,
+    jsonb_build_object('title', v_row.title, 'is_active', v_row.is_active));
+  RETURN v_row;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_announcement(p_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE v_title text;
+BEGIN
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Forbidden'; END IF;
+  DELETE FROM public.announcements WHERE id = p_id RETURNING title INTO v_title;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Announcement not found'; END IF;
+  INSERT INTO public.audit_logs(admin_id, action_type, target_entity, details)
+  VALUES (auth.uid(), 'announcement_deleted', p_id::text, jsonb_build_object('title', v_title));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_create_announcement(text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_toggle_announcement(uuid, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_delete_announcement(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_create_announcement(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_toggle_announcement(uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_delete_announcement(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_toggle_merchant_suspension(
   p_merchant_id uuid,
   p_suspend boolean,
@@ -1293,7 +1578,8 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_gateway_order_context(uuid) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_gateway_order_context(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_gateway_order_context(uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.finalize_sslcommerz_payment(
   p_order_id uuid,
@@ -1416,6 +1702,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.finalize_sslcommerz_payment(
+  uuid, text, text, jsonb, text
+) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_sslcommerz_payment(
   uuid, text, text, jsonb, text
-) TO anon, authenticated;
+) TO service_role;

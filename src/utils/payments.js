@@ -3,7 +3,7 @@ export const DEFAULT_PAYMENT_CONFIG = {
   bkash: { enabled: false, number: '', instructions: '' },
   nagad: { enabled: false, number: '', instructions: '' },
   rocket: { enabled: false, number: '', instructions: '' },
-  sslcommerz: { enabled: false, store_id: '', store_passwd: '', sandbox: true },
+  sslcommerz: { enabled: false, sandbox: true },
 }
 
 export function normalizePaymentConfig(raw) {

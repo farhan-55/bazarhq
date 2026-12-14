@@ -15,6 +15,14 @@ const STATUS_COLORS = {
   cancelled: 'bg-red-100 text-red-700',
 }
 
+const NEXT_STATUSES = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+}
+
 function formatDate(iso) {
   if (!iso) return ''
   try {
@@ -413,11 +421,10 @@ export default function OrdersList() {
                       onChange={(e) => updateStatus(order, e.target.value)}
                       className="text-sm border border-[#DDCBAE] rounded-lg px-3 py-1.5 bg-transparent text-[#241F1C]"
                     >
-                      <option value="pending">Pending</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="shipped">Shipped</option>
-                      <option value="delivered">Delivered</option>
-                      <option value="cancelled">Cancelled</option>
+                      <option value={order.status}>{order.status}</option>
+                      {(NEXT_STATUSES[order.status] || []).map((status) => (
+                        <option key={status} value={status}>{status}</option>
+                      ))}
                     </select>
 
                     <button

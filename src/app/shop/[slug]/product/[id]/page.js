@@ -31,7 +31,7 @@ export default function ProductDetail() {
 
       const { data: shop } = await supabase
         .from('shops')
-        .select('theme_color, theme_config')
+        .select('id, theme_color, theme_config')
         .eq('slug', slug)
         .eq('is_published', true)
         .single()
@@ -41,10 +41,16 @@ export default function ProductDetail() {
         setAccent(accentColor)
       }
 
+      if (!shop) {
+        router.push(`/shop/${slug}`)
+        return
+      }
+
       const { data, error } = await supabase
         .from('products')
         .select('*')
         .eq('id', id)
+        .eq('shop_id', shop.id)
         .eq('status', 'active')
         .single()
 
@@ -112,7 +118,13 @@ export default function ProductDetail() {
   const handleAddToCart = () => {
     if (!allVariantsSelected || outOfStock) return
     const cartKey = `cart_${slug}`
-    const existingCart = JSON.parse(localStorage.getItem(cartKey) || '[]')
+    let existingCart = []
+    try {
+      const parsed = JSON.parse(localStorage.getItem(cartKey) || '[]')
+      existingCart = Array.isArray(parsed) ? parsed : []
+    } catch {
+      localStorage.removeItem(cartKey)
+    }
 
     const existingItemIndex = existingCart.findIndex(
       (item) =>

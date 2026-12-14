@@ -6,12 +6,28 @@ import { createClient } from '@/utils/supabase/client'
 import { formatCurrency } from '@/utils/format'
 
 const PAGE_SIZE = 10
+const AUDIT_PAGE_SIZE = 500
+
+async function fetchAllAuditLogs(supabase) {
+  const all = []
+  for (let from = 0; ; from += AUDIT_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(from, from + AUDIT_PAGE_SIZE - 1)
+    if (error) throw error
+    all.push(...(data || []))
+    if (!data || data.length < AUDIT_PAGE_SIZE) return all
+  }
+}
 
 function toIsoDate(date) {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  const get = (type) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 function formatDateTime(iso) {
@@ -126,7 +142,7 @@ export default function SuperAdminDashboard() {
       { data: shopsData },
       { data: ordersData },
       { data: announcementsData },
-      { data: auditData },
+      auditData,
     ] = await Promise.all([
       supabase
         .from('profiles')
@@ -139,16 +155,12 @@ export default function SuperAdminDashboard() {
         .order('created_at', { ascending: false }),
       supabase
         .from('orders')
-        .select('id, shop_id, total_amount, status, created_at'),
+        .select('id, shop_id, total_amount, status, payment_status, created_at'),
       supabase
         .from('announcements')
         .select('*')
         .order('created_at', { ascending: false }),
-      supabase
-        .from('audit_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(200),
+      fetchAllAuditLogs(supabase),
     ])
 
     setProfiles(profilesData || [])
@@ -195,9 +207,8 @@ export default function SuperAdminDashboard() {
     })
 
     const now = new Date()
-    const startOfToday = new Date(now)
-    startOfToday.setHours(0, 0, 0, 0)
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const todayKey = toIsoDate(now)
+    const monthKey = todayKey.slice(0, 7)
 
     let todayCnt = 0
     let monthCnt = 0
@@ -205,8 +216,7 @@ export default function SuperAdminDashboard() {
 
     const dayMap = {}
     for (let i = 29; i >= 0; i--) {
-      const d = new Date(startOfToday)
-      d.setDate(d.getDate() - i)
+      const d = new Date(now.getTime() - i * 86400000)
       const key = toIsoDate(d)
       dayMap[key] = { date: key.slice(5), fullDate: key, orders: 0, revenue: 0 }
     }
@@ -216,19 +226,20 @@ export default function SuperAdminDashboard() {
 
     orders.forEach((o) => {
       const created = new Date(o.created_at)
-      if (created >= startOfToday) todayCnt += 1
-      if (created >= startOfMonth) monthCnt += 1
+      const createdKey = toIsoDate(created)
+      if (createdKey === todayKey) todayCnt += 1
+      if (createdKey.startsWith(monthKey)) monthCnt += 1
 
-      const isCancelled = o.status === 'cancelled'
-      const amt = isCancelled ? 0 : parseFloat(o.total_amount || 0)
+      const isRevenue = o.status !== 'cancelled' && o.payment_status === 'paid'
+      const amt = isRevenue ? parseFloat(o.total_amount || 0) : 0
 
-      if (!isCancelled) {
+      if (isRevenue) {
         totalRev += amt
         revByShop[o.shop_id] = (revByShop[o.shop_id] || 0) + amt
         countByShop[o.shop_id] = (countByShop[o.shop_id] || 0) + 1
       }
 
-      const dayKey = toIsoDate(created)
+      const dayKey = createdKey
       if (dayMap[dayKey]) {
         dayMap[dayKey].orders += 1
         dayMap[dayKey].revenue += amt
@@ -326,17 +337,6 @@ export default function SuperAdminDashboard() {
     await loadAllData()
   }
 
-  const logAdminAction = async (actionType, targetEntity, details) => {
-    if (!adminUser?.id) return
-    const supabase = createClient()
-    await supabase.from('audit_logs').insert({
-      admin_id: adminUser.id,
-      action_type: actionType,
-      target_entity: String(targetEntity),
-      details,
-    })
-  }
-
   const handleCreateAnnouncement = async (e) => {
     e.preventDefault()
     setAnnError(null)
@@ -347,26 +347,16 @@ export default function SuperAdminDashboard() {
 
     setSavingAnn(true)
     const supabase = createClient()
-    const { data, error } = await supabase
-      .from('announcements')
-      .insert({
-        title: annTitle.trim(),
-        message: annMessage.trim(),
-        is_active: true,
-        created_by: adminUser?.id || null,
-      })
-      .select()
-      .single()
+    const { error } = await supabase.rpc('admin_create_announcement', {
+      p_title: annTitle.trim(),
+      p_message: annMessage.trim(),
+    })
 
     if (error) {
       setSavingAnn(false)
       setAnnError(error.message)
       return
     }
-
-    await logAdminAction('announcement_created', data.id, {
-      title: data.title,
-    })
 
     setSavingAnn(false)
     setAnnTitle('')
@@ -377,31 +367,23 @@ export default function SuperAdminDashboard() {
   const handleToggleAnnouncement = async (ann) => {
     const supabase = createClient()
     const nextActive = !ann.is_active
-    const { error } = await supabase
-      .from('announcements')
-      .update({ is_active: nextActive })
-      .eq('id', ann.id)
+    const { error } = await supabase.rpc('admin_toggle_announcement', {
+      p_id: ann.id,
+      p_is_active: nextActive,
+    })
 
     if (!error) {
-      await logAdminAction('announcement_toggled', ann.id, {
-        title: ann.title,
-        is_active: nextActive,
-      })
       await loadAllData()
     }
   }
 
   const handleDeleteAnnouncement = async (ann) => {
     const supabase = createClient()
-    const { error } = await supabase
-      .from('announcements')
-      .delete()
-      .eq('id', ann.id)
+    const { error } = await supabase.rpc('admin_delete_announcement', {
+      p_id: ann.id,
+    })
 
     if (!error) {
-      await logAdminAction('announcement_deleted', ann.id, {
-        title: ann.title,
-      })
       await loadAllData()
     }
   }

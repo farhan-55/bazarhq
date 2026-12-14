@@ -50,6 +50,21 @@ function CreateShopForm() {
       return
     }
 
+    const [{ data: existingShop }, { data: profile }] = await Promise.all([
+      supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle(),
+      supabase.from('profiles').select('is_suspended').eq('id', user.id).single(),
+    ])
+    if (profile?.is_suspended) {
+      setError('Suspended merchant accounts cannot create shops.')
+      setLoading(false)
+      return
+    }
+    if (existingShop) {
+      setError('Your account already has a shop.')
+      setLoading(false)
+      return
+    }
+
     const { themeColor, themeConfig } = getThemeConfigForTemplate(selectedTemplate)
 
     const { error: insertError } = await supabase

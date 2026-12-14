@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/server'
 import {
   finalizeFailedGatewayOutcome,
   parseGatewayPayload,
@@ -8,7 +8,7 @@ import {
 
 export async function POST(request) {
   const payload = await parseGatewayPayload(request)
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const ipnStatus = String(payload?.status || '').toUpperCase()
 
   if (ipnStatus === 'FAILED' || ipnStatus === 'CANCELLED') {

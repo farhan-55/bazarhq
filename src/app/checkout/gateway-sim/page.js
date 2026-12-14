@@ -36,7 +36,7 @@ function GatewayCheckoutContent() {
 
       try {
         const res = await fetch(
-          `/api/payments/sslcommerz/init?order_id=${encodeURIComponent(orderId)}`,
+          `/api/payments/sslcommerz/init?order_id=${encodeURIComponent(orderId)}&token=${encodeURIComponent(simToken)}`,
           { cache: 'no-store' }
         )
         const json = await res.json()
@@ -54,7 +54,7 @@ function GatewayCheckoutContent() {
     }
 
     loadOrder()
-  }, [orderId])
+  }, [orderId, simToken])
 
   const submitOutcome = async (endpoint, actionKey) => {
     setProcessing(actionKey)

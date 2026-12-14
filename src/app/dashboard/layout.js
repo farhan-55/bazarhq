@@ -62,15 +62,8 @@ export default function DashboardLayout({ children }) {
   const [suspension, setSuspension] = useState(null)
   const [shopInfo, setShopInfo] = useState(null)
   const [announcements, setAnnouncements] = useState([])
-  const [dismissedIds, setDismissedIds] = useState(() => {
-    if (typeof window === 'undefined') return []
-    try {
-      const parsed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]')
-      return Array.isArray(parsed) ? parsed : []
-    } catch {
-      return []
-    }
-  })
+  const [dismissedIds, setDismissedIds] = useState([])
+  const [dismissedKey, setDismissedKey] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -84,6 +77,15 @@ export default function DashboardLayout({ children }) {
       if (!user) {
         setStatusLoading(false)
         return
+      }
+
+      const userDismissedKey = `${DISMISSED_KEY}_${user.id}`
+      setDismissedKey(userDismissedKey)
+      try {
+        const parsed = JSON.parse(localStorage.getItem(userDismissedKey) || '[]')
+        setDismissedIds(Array.isArray(parsed) ? parsed : [])
+      } catch {
+        setDismissedIds([])
       }
 
       const [{ data: profile }, { data: activeAnns }, { data: shopData }] = await Promise.all([
@@ -127,7 +129,7 @@ export default function DashboardLayout({ children }) {
   const dismissAnnouncement = (id) => {
     const next = [...new Set([...dismissedIds, id])]
     setDismissedIds(next)
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
+    if (dismissedKey) localStorage.setItem(dismissedKey, JSON.stringify(next))
   }
 
   const handleLogout = async () => {

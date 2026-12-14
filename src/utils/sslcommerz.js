@@ -18,27 +18,30 @@ export function getSslCommerzEnv() {
 }
 
 function getSimSecret() {
-  return (
-    process.env.SSLCOMMERZ_STORE_PASSWD ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    'bazarhq-sslcommerz-sim-secret'
-  )
+  return (process.env.SSLCOMMERZ_SIM_SECRET || '').trim()
 }
 
 export function createSimToken(orderId) {
+  const secret = getSimSecret()
+  if (!secret) throw new Error('SSLCommerz simulator is not configured.')
   return crypto
-    .createHmac('sha256', getSimSecret())
+    .createHmac('sha256', secret)
     .update(String(orderId || ''))
     .digest('hex')
 }
 
 export function verifySimToken(orderId, token) {
   if (!orderId || !token) return false
+  if (!getSimSecret()) return false
   const expected = createSimToken(orderId)
   const expectedBuf = Buffer.from(expected, 'utf8')
   const actualBuf = Buffer.from(String(token), 'utf8')
   if (expectedBuf.length !== actualBuf.length) return false
   return crypto.timingSafeEqual(expectedBuf, actualBuf)
+}
+
+export function isSimulatorEnabled() {
+  return process.env.NODE_ENV !== 'production' && Boolean(getSimSecret())
 }
 
 export function getRequestOrigin(request) {
@@ -276,6 +279,24 @@ export async function finalizeFailedGatewayOutcome({ supabase, payload, reason, 
   }
 
   const env = getSslCommerzEnv()
+  const simToken = payload?.sim_token || payload?.token || ''
+  if (!env.hasCredentials && !verifySimToken(orderId, simToken)) {
+    return { ok: false, status: 403, error: 'Invalid simulator callback token.' }
+  }
+  if (env.hasCredentials) {
+    const valId = String(payload?.val_id || '').trim()
+    if (!valId) {
+      return { ok: false, status: 403, error: 'Unverified gateway failure callback.' }
+    }
+    const validation = await validateWithSslCommerz({
+      valId,
+      expectedOrderId: orderId,
+      expectedAmount: null,
+    })
+    if (!validation.ok) {
+      return { ok: false, status: 403, error: validation.error }
+    }
+  }
   const { data: finalized, error } = await supabase.rpc(
     'finalize_sslcommerz_payment',
     {

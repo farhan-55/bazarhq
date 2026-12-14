@@ -20,17 +20,12 @@ const STATUS_BADGE = {
   cancelled: 'bg-red-100 text-red-700',
 }
 
-function getStartOfDay(date) {
-  const d = new Date(date)
-  d.setHours(0, 0, 0, 0)
-  return d
-}
-
 function toIsoDate(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  const get = (type) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 export default function Analytics() {
@@ -138,10 +133,9 @@ export default function Analytics() {
     lowStockProducts,
   } = useMemo(() => {
     const now = new Date()
-    const startOfToday = getStartOfDay(now)
-    const startOfWeek = new Date(startOfToday)
-    startOfWeek.setDate(startOfWeek.getDate() - 6)
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const todayKey = toIsoDate(now)
+    const weekStartKey = toIsoDate(new Date(now.getTime() - 6 * 86400000))
+    const monthKey = todayKey.slice(0, 7)
 
     let todayRev = 0
     let weekRev = 0
@@ -150,22 +144,20 @@ export default function Analytics() {
     // 30-day revenue trend map (always last 30 days, excluding cancelled)
     const dayMap = {}
     for (let i = 29; i >= 0; i--) {
-      const d = new Date(startOfToday)
-      d.setDate(d.getDate() - i)
+      const d = new Date(now.getTime() - i * 86400000)
       const key = toIsoDate(d)
       dayMap[key] = { date: key.slice(5), fullDate: key, revenue: 0, orders: 0 }
     }
 
     orders.forEach((order) => {
-      if (order.status === 'cancelled') return
+      if (order.status === 'cancelled' || order.payment_status !== 'paid') return
       const amount = parseFloat(order.total_amount || 0)
       const created = new Date(order.created_at)
 
-      if (created >= startOfToday) todayRev += amount
-      if (created >= startOfWeek) weekRev += amount
-      if (created >= startOfMonth) monthRev += amount
-
       const dayKey = toIsoDate(created)
+      if (dayKey === todayKey) todayRev += amount
+      if (dayKey >= weekStartKey && dayKey <= todayKey) weekRev += amount
+      if (dayKey.startsWith(monthKey)) monthRev += amount
       if (dayMap[dayKey]) {
         dayMap[dayKey].revenue += amount
         dayMap[dayKey].orders += 1
@@ -181,7 +173,9 @@ export default function Analytics() {
       return true
     })
 
-    const activeFilteredOrders = filtered.filter((o) => o.status !== 'cancelled')
+    const activeFilteredOrders = filtered.filter(
+      (o) => o.status !== 'cancelled' && o.payment_status === 'paid'
+    )
     const fRevenue = activeFilteredOrders.reduce(
       (sum, o) => sum + parseFloat(o.total_amount || 0),
       0

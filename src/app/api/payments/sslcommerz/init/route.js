@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/server'
 import {
   createSimToken,
   getRequestOrigin,
   getSslCommerzEnv,
+  isSimulatorEnabled,
+  verifySimToken,
 } from '@/utils/sslcommerz'
+
+function phoneDigits(value) {
+  const digits = String(value || '').replace(/\D/g, '')
+  return digits.startsWith('8801') && digits.length === 13 ? digits.slice(2) : digits
+}
 
 export async function GET(request) {
   const orderId = new URL(request.url).searchParams.get('order_id')?.trim()
@@ -12,7 +19,11 @@ export async function GET(request) {
     return NextResponse.json({ error: 'order_id is required' }, { status: 400 })
   }
 
-  const supabase = await createClient()
+  const token = new URL(request.url).searchParams.get('token') || ''
+  if (!verifySimToken(orderId, token)) {
+    return NextResponse.json({ error: 'Invalid payment session.' }, { status: 403 })
+  }
+  const supabase = createAdminClient()
   const { data: ctx, error } = await supabase.rpc('get_gateway_order_context', {
     p_order_id: orderId,
   })
@@ -36,7 +47,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'order_id is required.' }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const { data: ctx, error: ctxError } = await supabase.rpc(
       'get_gateway_order_context',
       { p_order_id: orderId }
@@ -59,6 +70,10 @@ export async function POST(request) {
         { error: 'SSLCommerz order not found or shop is unpublished.' },
         { status: 404 }
       )
+    }
+
+    if (phoneDigits(body?.customer_phone || body?.phone) !== phoneDigits(ctx.customer_phone)) {
+      return NextResponse.json({ error: 'Order verification failed.' }, { status: 403 })
     }
 
     if (ctx.status === 'cancelled') {
@@ -140,7 +155,14 @@ export async function POST(request) {
       })
     }
 
-    // Smart Demo Fallback when SSLCommerz credentials are omitted from env
+    if (!isSimulatorEnabled()) {
+      return NextResponse.json(
+        { error: 'Online payment is temporarily unavailable.' },
+        { status: 503 }
+      )
+    }
+
+    // Explicit development-only simulator.
     const simToken = createSimToken(ctx.order_id)
     const simUrl = new URL('/checkout/gateway-sim', origin)
     simUrl.searchParams.set('order_id', ctx.order_id)
